@@ -60,6 +60,12 @@ License: MIT.
 
 `wafl-reporting watch` ingests, every `interval_s`, each game of `game_log_dir` (`game_<id>.log`; optional `memlog_dir` with `fa-mem-<id>.log`, `audit_dir` with `audit-<id>.xml`, `hw_json`) that has no `games/<id>.parquet` yet (written last: it is the journal) and is idle for `settle_s` seconds (default 120). Config keys can be overridden by `WAFL_*` environment variables (see `config.rs`). A `wafl_parsers.wasm` in `plugins_dir` overrides the default parsers. The Docker image and compose service are in `docker/`.
 
+## Plugins (WASM middlewares)
+
+`ingest` and `watch` accept `--plugins a,b` (or `plugins = [...]` in the config, `WAFL_ENABLE_PLUGINS=a,b`): each name is loaded from `<plugins_dir>/<name>.wasm` (default `plugins/` next to `config.toml`, `WAFL_PLUGINS_DIR`); a missing file is an error at startup. A plugin runs between reading a game's raw files and parsing them: it reads the files it declares in `needs` (`{id}` = game id; `bridge.log` comes from `bridge_log` / `WAFL_BRIDGE_LOG`) and returns documents to add or replace, e.g. `audit-<id>.xml`, which then goes through the normal parsers (a document from a plugin wins over the one in the input folder). Plugins are built and published by their own repository; the integrator downloads the `.wasm` and drops it in the plugins folder, nothing is fetched automatically.
+
+ABI v1 (see `crates/plugin-example`): exports `memory`, `alloc(len) -> ptr`, `meta() -> (ptr << 32 | len)` returning `{"name","version","needs"}` JSON, and `run(ptr, len) -> (ptr << 32 | len)` taking `{"game_id","files":{name:text}}` and returning `{"files":{name:text}}` or `{"error":"..."}`. A fresh instance serves each call.
+
 ## Scripts
 
 `scripts/fa-mem.sh` (Linux, gawk): once a minute memory sampling of `ForgedAlliance.exe`, one log per game session, `~/fa-mem/fa-mem-<game id>.log` (`FA_MEM_DIR` to change), so `fa-mem.log` can be matched to a game. Supersedes `tools/memory/fa-mem.sh` of faf-WAFL_Perf.

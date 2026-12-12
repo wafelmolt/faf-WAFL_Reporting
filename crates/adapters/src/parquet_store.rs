@@ -1,5 +1,8 @@
 use anyhow::Result;
-use arrow_array::{ArrayRef, BooleanArray, Float32Array, Float64Array, Int64Array, RecordBatch, StringArray, UInt32Array, UInt64Array};
+use arrow_array::{
+    ArrayRef, BooleanArray, Float32Array, Float64Array, Int64Array, RecordBatch, StringArray,
+    UInt32Array, UInt64Array,
+};
 use arrow_schema::{DataType, Field, Schema};
 use parquet::arrow::ArrowWriter;
 use parquet::basic::{Compression, ZstdLevel};
@@ -27,7 +30,10 @@ fn dt(a: &ArrayRef) -> DataType {
 
 impl ParquetStore {
     fn put(&self, rel: &str, cols: Vec<(&str, ArrayRef, bool)>) -> Result<()> {
-        let fields: Vec<Field> = cols.iter().map(|(n, a, nul)| Field::new(*n, dt(a), *nul)).collect();
+        let fields: Vec<Field> = cols
+            .iter()
+            .map(|(n, a, nul)| Field::new(*n, dt(a), *nul))
+            .collect();
         let batch = RecordBatch::try_new(
             Arc::new(Schema::new(fields)),
             cols.into_iter().map(|c| c.1).collect(),
@@ -37,7 +43,8 @@ impl ParquetStore {
         let props = WriterProperties::builder()
             .set_compression(Compression::ZSTD(ZstdLevel::default()))
             .build();
-        let mut w = ArrowWriter::try_new(std::fs::File::create(path)?, batch.schema(), Some(props))?;
+        let mut w =
+            ArrowWriter::try_new(std::fs::File::create(path)?, batch.schema(), Some(props))?;
         w.write(&batch)?;
         w.close()?;
         Ok(())
@@ -47,11 +54,22 @@ impl ParquetStore {
 /// Column type = narrowest of the non-null cells: bool, int, float, else text.
 fn column(t: &Table, c: usize) -> ArrayRef {
     let cells = || t.rows.iter().map(move |r| &r[c]);
-    let all = |f: fn(&Cell) -> bool| cells().all(|x| matches!(x, Cell::Null) || f(x)) && cells().any(|x| !matches!(x, Cell::Null));
+    let all = |f: fn(&Cell) -> bool| {
+        cells().all(|x| matches!(x, Cell::Null) || f(x))
+            && cells().any(|x| !matches!(x, Cell::Null))
+    };
     if all(|x| matches!(x, Cell::Bool(_))) {
-        Arc::new(BooleanArray::from_iter(cells().map(|x| if let Cell::Bool(b) = x { Some(*b) } else { None })))
+        Arc::new(BooleanArray::from_iter(cells().map(|x| {
+            if let Cell::Bool(b) = x {
+                Some(*b)
+            } else {
+                None
+            }
+        })))
     } else if all(|x| matches!(x, Cell::Int(_))) {
-        Arc::new(Int64Array::from_iter(cells().map(|x| if let Cell::Int(i) = x { Some(*i) } else { None })))
+        Arc::new(Int64Array::from_iter(
+            cells().map(|x| if let Cell::Int(i) = x { Some(*i) } else { None }),
+        ))
     } else if all(|x| matches!(x, Cell::Int(_) | Cell::Num(_))) {
         Arc::new(Float64Array::from_iter(cells().map(|x| match x {
             Cell::Int(i) => Some(*i as f64),
@@ -72,7 +90,10 @@ fn column(t: &Table, c: usize) -> ArrayRef {
 impl SeriesStore for ParquetStore {
     fn write_game(&self, g: &Game, s: &Series) -> Result<()> {
         let id = &g.game_id;
-        anyhow::ensure!(!id.contains(['/', '\\']) && !id.starts_with('.'), "bad game id");
+        anyhow::ensure!(
+            !id.contains(['/', '\\']) && !id.starts_with('.'),
+            "bad game id"
+        );
         let p = |t: &str| format!("{t}/game_id={id}/data.parquet");
         self.put(
             &p("mem_samples"),
@@ -85,24 +106,43 @@ impl SeriesStore for ParquetStore {
         self.put(
             &p("sim_speed"),
             vec![
-                ("t_session_s", u32s(s.speed.iter().map(|m| m.t_session_s)), false),
+                (
+                    "t_session_s",
+                    u32s(s.speed.iter().map(|m| m.t_session_s)),
+                    false,
+                ),
                 ("t_game_s", u32s(s.speed.iter().map(|m| m.t_game_s)), false),
                 (
                     "heap_mb",
-                    Arc::new(Float32Array::from_iter_values(s.speed.iter().map(|m| m.heap_mb))),
+                    Arc::new(Float32Array::from_iter_values(
+                        s.speed.iter().map(|m| m.heap_mb),
+                    )),
                     false,
                 ),
             ],
         )?;
         for t in s.audit.iter().filter(|t| !t.rows.is_empty()) {
-            let cols = t.columns.iter().enumerate().map(|(i, n)| (n.as_str(), column(t, i), true)).collect();
+            let cols = t
+                .columns
+                .iter()
+                .enumerate()
+                .map(|(i, n)| (n.as_str(), column(t, i), true))
+                .collect();
             self.put(&p(&format!("audit_{}", t.name)), cols)?;
         }
         self.put(
             &p("log_events"),
             vec![
-                ("game_minute", u32s(s.events.iter().map(|e| e.game_minute)), false),
-                ("category", strs(s.events.iter().map(|e| e.category.as_str())), false),
+                (
+                    "game_minute",
+                    u32s(s.events.iter().map(|e| e.game_minute)),
+                    false,
+                ),
+                (
+                    "category",
+                    strs(s.events.iter().map(|e| e.category.as_str())),
+                    false,
+                ),
                 ("count", u32s(s.events.iter().map(|e| e.count)), false),
             ],
         )?;
@@ -111,16 +151,27 @@ impl SeriesStore for ParquetStore {
             &format!("games/{id}.parquet"),
             vec![
                 ("game_id", strs([id.as_str()].into_iter()), false),
-                ("duration_game_s", u32s([g.duration_game_s].into_iter()), false),
+                (
+                    "duration_game_s",
+                    u32s([g.duration_game_s].into_iter()),
+                    false,
+                ),
                 ("player", opt([g.player.as_deref()].into_iter()), true),
                 ("host_pc", opt([g.host_pc.as_deref()].into_iter()), true),
-                ("exclude_reason", opt([g.exclude_reason.as_deref()].into_iter()), true),
+                (
+                    "exclude_reason",
+                    opt([g.exclude_reason.as_deref()].into_iter()),
+                    true,
+                ),
             ],
         )
     }
 
     fn write_host(&self, h: &Host) -> Result<()> {
-        anyhow::ensure!(!h.host_pc.contains(['/', '\\']) && !h.host_pc.starts_with('.'), "bad host name");
+        anyhow::ensure!(
+            !h.host_pc.contains(['/', '\\']) && !h.host_pc.starts_with('.'),
+            "bad host name"
+        );
         self.put(
             &format!("hosts/{}.parquet", h.host_pc),
             vec![
@@ -128,15 +179,26 @@ impl SeriesStore for ParquetStore {
                 ("os", strs([h.os.as_str()].into_iter()), false),
                 ("cpu", strs([h.cpu.as_str()].into_iter()), false),
                 ("cores", u32s([h.cores].into_iter()), false),
-                ("ram_mb", Arc::new(UInt64Array::from_iter_values([h.ram_mb])), false),
+                (
+                    "ram_mb",
+                    Arc::new(UInt64Array::from_iter_values([h.ram_mb])),
+                    false,
+                ),
                 ("gpu", strs([h.gpu.as_str()].into_iter()), false),
-                ("ram_speed_mhz", Arc::new(UInt32Array::from_iter([h.ram_speed_mhz])), true),
+                (
+                    "ram_speed_mhz",
+                    Arc::new(UInt32Array::from_iter([h.ram_speed_mhz])),
+                    true,
+                ),
             ],
         )
     }
 
     fn has_game(&self, id: &str) -> Result<bool> {
-        anyhow::ensure!(!id.contains(['/', '\\']) && !id.starts_with('.'), "bad game id");
+        anyhow::ensure!(
+            !id.contains(['/', '\\']) && !id.starts_with('.'),
+            "bad game id"
+        );
         Ok(self.0.join(format!("games/{id}.parquet")).is_file())
     }
 }

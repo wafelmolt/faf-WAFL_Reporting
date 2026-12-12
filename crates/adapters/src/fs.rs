@@ -18,7 +18,10 @@ impl GameSource for FsSource {
 
     fn read(&self, game_id: &str, file: &str) -> Result<Option<String>> {
         // game_id comes from a directory listing or the CLI: refuse path separators.
-        anyhow::ensure!(!game_id.contains(['/', '\\']) && !file.contains(['/', '\\']), "bad name");
+        anyhow::ensure!(
+            !game_id.contains(['/', '\\']) && !file.contains(['/', '\\']),
+            "bad name"
+        );
         match std::fs::read(self.0.join(game_id).join(file)) {
             Ok(b) => Ok(Some(String::from_utf8_lossy(&b).into_owned())),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -33,8 +36,14 @@ impl GameSource for FsSource {
 
 /// Seconds since the most recent modification among `paths`.
 pub(crate) fn idle(paths: impl Iterator<Item = PathBuf>) -> Result<Option<u64>> {
-    let newest = paths.filter_map(|p| std::fs::metadata(p).ok()?.modified().ok()).max();
-    Ok(newest.map(|t| SystemTime::now().duration_since(t).map_or(0, |d| d.as_secs())))
+    let newest = paths
+        .filter_map(|p| std::fs::metadata(p).ok()?.modified().ok())
+        .max();
+    Ok(newest.map(|t| {
+        SystemTime::now()
+            .duration_since(t)
+            .map_or(0, |d| d.as_secs())
+    }))
 }
 
 /// Raw folders instead of one folder per game: `game_<id>.log`, `fa-mem-<id>.log` and `audit-<id>.xml`
@@ -44,13 +53,19 @@ pub struct LayoutSource {
     pub memlogs: Option<PathBuf>,
     pub audits: Option<PathBuf>,
     pub hw_json: Option<PathBuf>,
+    /// The bridge journal (one growing file for many games: the audit plugin cuts the right section).
+    pub bridge_log: Option<PathBuf>,
 }
 
 impl LayoutSource {
     fn path(&self, id: &str, file: &str) -> Option<PathBuf> {
         match file {
-            wafl_core::MEMLOG => self.memlogs.as_ref().map(|d| d.join(format!("fa-mem-{id}.log"))),
+            wafl_core::MEMLOG => self
+                .memlogs
+                .as_ref()
+                .map(|d| d.join(format!("fa-mem-{id}.log"))),
             wafl_core::HW => self.hw_json.clone(),
+            wafl_core::BRIDGE => self.bridge_log.clone(),
             f if f.starts_with("game_") => Some(self.game_logs.join(f)),
             f if f.starts_with("audit-") => self.audits.as_ref().map(|d| d.join(f)),
             _ => None, // meta.json: not available in this layout
@@ -62,7 +77,11 @@ impl GameSource for LayoutSource {
     fn game_ids(&self) -> Result<Vec<String>> {
         let mut v: Vec<String> = std::fs::read_dir(&self.game_logs)?
             .filter_map(|e| e.ok()?.file_name().into_string().ok())
-            .filter_map(|n| n.strip_prefix("game_")?.strip_suffix(".log").map(str::to_owned))
+            .filter_map(|n| {
+                n.strip_prefix("game_")?
+                    .strip_suffix(".log")
+                    .map(str::to_owned)
+            })
             .filter(|i| i.chars().all(|c| c.is_ascii_digit()))
             .collect();
         v.sort();
@@ -70,8 +89,15 @@ impl GameSource for LayoutSource {
     }
 
     fn read(&self, game_id: &str, file: &str) -> Result<Option<String>> {
-        anyhow::ensure!(game_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'), "bad game id");
-        let Some(p) = self.path(game_id, file) else { return Ok(None) };
+        anyhow::ensure!(
+            game_id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-'),
+            "bad game id"
+        );
+        let Some(p) = self.path(game_id, file) else {
+            return Ok(None);
+        };
         match std::fs::read(p) {
             Ok(b) => Ok(Some(String::from_utf8_lossy(&b).into_owned())),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -81,6 +107,8 @@ impl GameSource for LayoutSource {
 
     /// Only the game log counts: the memlog and audit of a finished game may be written after it.
     fn idle_secs(&self, id: &str) -> Result<Option<u64>> {
-        idle(std::iter::once(self.game_logs.join(format!("game_{id}.log"))))
+        idle(std::iter::once(
+            self.game_logs.join(format!("game_{id}.log")),
+        ))
     }
 }

@@ -24,6 +24,11 @@ pub struct Config {
     pub audit_dir: Option<PathBuf>,
     #[serde(default)]
     pub hw_json: Option<PathBuf>,
+    #[serde(default)]
+    pub bridge_log: Option<PathBuf>,
+    /// Names of the plugins to enable (`<plugins_dir>/<name>.wasm`); `--plugins a,b` or `WAFL_ENABLE_PLUGINS=a,b`.
+    #[serde(default)]
+    pub plugins: Vec<String>,
     #[serde(default = "d_interval")]
     pub interval_s: u64,
     /// A game whose log was not written for this long is considered finished.
@@ -47,11 +52,28 @@ impl Config {
     pub fn load() -> Result<Self> {
         let p = Self::path()?;
         if let Ok(t) = std::fs::read_to_string(&p) {
-            let c: Self = toml::from_str(&t).with_context(|| format!("bad config {}", p.display()))?;
+            let c: Self =
+                toml::from_str(&t).with_context(|| format!("bad config {}", p.display()))?;
             return Ok(c.with_env());
         }
-        let home = BaseDirs::new().context("no home directory")?.home_dir().join("wafl-reporting");
-        let c = Self { input_dir: home.join("games"), output_dir: home.join("out"), parsers_wasm: None, plugins_dir: None, game_log_dir: None, memlog_dir: None, audit_dir: None, hw_json: None, interval_s: d_interval(), settle_s: d_settle() };
+        let home = BaseDirs::new()
+            .context("no home directory")?
+            .home_dir()
+            .join("wafl-reporting");
+        let c = Self {
+            input_dir: home.join("games"),
+            output_dir: home.join("out"),
+            parsers_wasm: None,
+            plugins_dir: None,
+            game_log_dir: None,
+            memlog_dir: None,
+            audit_dir: None,
+            hw_json: None,
+            bridge_log: None,
+            plugins: vec![],
+            interval_s: d_interval(),
+            settle_s: d_settle(),
+        };
         std::fs::create_dir_all(p.parent().unwrap())?;
         std::fs::write(&p, toml::to_string_pretty(&c)?)?;
         eprintln!("created default config {}", p.display());
@@ -59,7 +81,7 @@ impl Config {
     }
 
     /// Environment overrides (containers have no user config): WAFL_INPUT_DIR, WAFL_OUTPUT_DIR, WAFL_PARSERS_WASM, WAFL_PLUGINS_DIR,
-    /// WAFL_GAME_LOG_DIR, WAFL_MEMLOG_DIR, WAFL_AUDIT_DIR, WAFL_HW_JSON, WAFL_INTERVAL_S, WAFL_SETTLE_S.
+    /// WAFL_GAME_LOG_DIR, WAFL_MEMLOG_DIR, WAFL_AUDIT_DIR, WAFL_HW_JSON, WAFL_BRIDGE_LOG, WAFL_ENABLE_PLUGINS, WAFL_INTERVAL_S, WAFL_SETTLE_S.
     fn with_env(mut self) -> Self {
         let p = |k: &str| std::env::var_os(k).map(PathBuf::from);
         let n = |k: &str| std::env::var(k).ok()?.parse::<u64>().ok();
@@ -71,13 +93,33 @@ impl Config {
         self.memlog_dir = p("WAFL_MEMLOG_DIR").or(self.memlog_dir);
         self.audit_dir = p("WAFL_AUDIT_DIR").or(self.audit_dir);
         self.hw_json = p("WAFL_HW_JSON").or(self.hw_json);
+        self.bridge_log = p("WAFL_BRIDGE_LOG").or(self.bridge_log);
+        if let Ok(v) = std::env::var("WAFL_ENABLE_PLUGINS") {
+            self.plugins = v
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .collect();
+        }
         self.interval_s = n("WAFL_INTERVAL_S").unwrap_or(self.interval_s);
         self.settle_s = n("WAFL_SETTLE_S").unwrap_or(self.settle_s);
         self
     }
 
+    /// Plugins folder: `plugins_dir`, else `plugins/` next to the user config.
+    pub fn plugins_path(&self) -> Result<PathBuf> {
+        match &self.plugins_dir {
+            Some(d) => Ok(d.clone()),
+            None => Ok(Self::path()?.with_file_name("plugins")),
+        }
+    }
+
     pub fn wasm_path(&self) -> Result<PathBuf> {
-        let plugin = self.plugins_dir.as_ref().map(|d| d.join("wafl_parsers.wasm"));
+        let plugin = self
+            .plugins_dir
+            .as_ref()
+            .map(|d| d.join("wafl_parsers.wasm"));
         if let Some(p) = plugin.filter(|p| p.is_file()) {
             return Ok(p);
         }
