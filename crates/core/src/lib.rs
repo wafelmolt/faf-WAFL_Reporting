@@ -36,6 +36,9 @@ pub struct Host {
     pub cores: u32,
     pub ram_mb: u64,
     pub gpu: String,
+    /// `None` when unreadable; set by hand through `hw.override.json`.
+    #[serde(default)]
+    pub ram_speed_mhz: Option<u32>,
 }
 
 /// Optional `meta.json` of a game folder.

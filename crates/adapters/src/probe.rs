@@ -19,6 +19,7 @@ impl HostProbe for SysProbe {
             cores: s.cpus().len() as u32,
             ram_mb: s.total_memory() / 1024 / 1024,
             gpu: gpu(),
+            ram_speed_mhz: ram_speed(),
         }
     }
 }
@@ -38,4 +39,21 @@ fn gpu() -> String {
     v.sort();
     v.dedup();
     if v.is_empty() { "unknown".into() } else { v.join("; ") }
+}
+
+/// Best effort: Windows via CIM, Linux via `dmidecode` (needs root). `None` otherwise.
+fn ram_speed() -> Option<u32> {
+    let (prog, args): (&str, &[&str]) = if cfg!(windows) {
+        ("powershell", &["-NoProfile", "-Command", "(Get-CimInstance Win32_PhysicalMemory | Select-Object -First 1).ConfiguredClockSpeed"])
+    } else {
+        ("dmidecode", &["-t", "memory"])
+    };
+    let out = std::process::Command::new(prog).args(args).output().ok()?;
+    let t = String::from_utf8_lossy(&out.stdout);
+    if cfg!(windows) {
+        return t.trim().parse().ok();
+    }
+    t.lines()
+        .filter_map(|l| l.trim().strip_prefix("Configured Memory Speed:").or_else(|| l.trim().strip_prefix("Configured Clock Speed:")))
+        .find_map(|v| v.split_whitespace().next()?.parse().ok())
 }

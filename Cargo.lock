@@ -1211,6 +1211,7 @@ name = "wafl-reporting"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "serde_json",
  "wafl-adapters",
  "wafl-core",
 ]

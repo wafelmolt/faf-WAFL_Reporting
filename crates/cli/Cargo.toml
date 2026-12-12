@@ -9,3 +9,4 @@ license.workspace = true
 wafl-core = { path = "../core" }
 wafl-adapters = { path = "../adapters" }
 anyhow.workspace = true
+serde_json.workspace = true

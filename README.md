@@ -36,6 +36,8 @@ input_dir  = "/home/me/wafl-reporting/games"   # <id>/game_<id>.log, fa-mem.log,
 output_dir = "/home/me/wafl-reporting/out"
 ```
 
+`hw.override.json` next to `config.toml` (optional, per machine) overrides probed values, e.g. `{"ram_speed_mhz": 6000}`; RAM speed is read automatically on Windows (CIM) and on Linux only with root (`dmidecode`).
+
 `meta.json` (optional): `{"player": "...", "exclude_reason": "..."}`.
 
 ## Parquet layout

@@ -18,7 +18,15 @@ fn main() -> Result<()> {
     match cmd.as_str() {
         "config-path" => println!("{}", Config::path()?.display()),
         "probe-host" => {
-            let json = serde_json_pretty(&SysProbe.probe())?;
+            let mut host = SysProbe.probe();
+            // per-machine manual values, e.g. {"ram_speed_mhz": 6000}
+            let ov = Config::path()?.with_file_name("hw.override.json");
+            if let Ok(t) = std::fs::read_to_string(&ov) {
+                let mut v = serde_json::to_value(&host)?;
+                v.as_object_mut().unwrap().extend(serde_json::from_str::<serde_json::Map<_, _>>(&t)?);
+                host = serde_json::from_value(v)?;
+            }
+            let json = serde_json_pretty(&host)?;
             match ids.first() {
                 Some(id) => {
                     let cfg = Config::load()?;

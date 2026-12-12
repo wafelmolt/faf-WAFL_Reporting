@@ -100,6 +100,7 @@ impl SeriesStore for ParquetStore {
                 ("cores", u32s([h.cores].into_iter()), false),
                 ("ram_mb", Arc::new(UInt64Array::from_iter_values([h.ram_mb])), false),
                 ("gpu", strs([h.gpu.as_str()].into_iter()), false),
+                ("ram_speed_mhz", Arc::new(UInt32Array::from_iter([h.ram_speed_mhz])), true),
             ],
         )
     }
