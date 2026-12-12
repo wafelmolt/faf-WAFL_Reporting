@@ -1,0 +1,11 @@
+[package]
+name = "wafl-reporting"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+wafl-core = { path = "../core" }
+wafl-adapters = { path = "../adapters" }
+anyhow.workspace = true
