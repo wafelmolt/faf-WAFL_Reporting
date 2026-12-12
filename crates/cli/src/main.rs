@@ -7,7 +7,14 @@ const USAGE: &str = "usage: wafl-reporting ingest [GAME_ID...]   (no id = every 
 fn main() -> Result<()> {
     let mut a = std::env::args().skip(1);
     let cmd = a.next().unwrap_or_default();
-    let ids: Vec<String> = a.collect();
+    let mut ids: Vec<String> = a.collect();
+    if ids.iter().any(|i| i == "latest") {
+        let cfg = Config::load()?;
+        // game ids grow with time: the latest is the highest numeric folder name
+        let latest = FsSource(cfg.input_dir).game_ids()?.into_iter().filter_map(|i| Some((i.parse::<u64>().ok()?, i))).max();
+        let latest = latest.context("no numeric game folder in input_dir")?.1;
+        ids.iter_mut().filter(|i| *i == "latest").for_each(|i| *i = latest.clone());
+    }
     match cmd.as_str() {
         "config-path" => println!("{}", Config::path()?.display()),
         "probe-host" => {

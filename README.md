@@ -24,8 +24,8 @@ cp target/wasm32-unknown-unknown/release/wafl_parsers.wasm target/release/
 ## Usage
 
 ```sh
-wafl-reporting probe-host [GAME_ID]   # hw.json (OS, CPU, cores, RAM, GPU) in the game folder, or printed
-wafl-reporting ingest [GAME_ID...]    # no id = every game folder
+wafl-reporting probe-host [GAME_ID|latest]   # hw.json (OS, CPU, cores, RAM, GPU) in the game folder, or printed
+wafl-reporting ingest [GAME_ID|latest ...]   # no id = every game folder; latest = highest game id
 wafl-reporting config-path
 ```
 
