@@ -47,3 +47,4 @@ SELECT game_id, categorie, p_t, nous, ennemis_reels FROM audit_force ORDER BY 1,
 ## Troubleshooting
 - Liquibase fails: tell me the log; fallback is plain versioned SQL run by the DuckDB CLI image.
 - DuckDB file locked: stop Grafana (`docker compose stop grafana`) before re-running `db-init`.
+- Views are created when `db-init` starts. Core tables (`games`, `hosts`, `mem_samples`, `sim_speed`, `log_events`) get an empty typed placeholder if no Parquet file exists yet, so dashboards show "No data" instead of errors. A table that had no file at that time only switches to the real data after `docker compose up -d --force-recreate db-init grafana` (new games of an already-populated table are picked up without restart, the glob is evaluated per query).

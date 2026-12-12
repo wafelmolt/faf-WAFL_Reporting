@@ -4,17 +4,37 @@
 -- runAlways: views are recreated at every start; failOnError:false because a table
 -- only exists once a game with that data was ingested (a view over no file cannot be created).
 
+--changeset wafl:stub-games runAlways:true
+-- empty typed placeholder so dashboards work before the first game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW games AS SELECT CAST(NULL AS VARCHAR) AS game_id, CAST(NULL AS UINTEGER) AS duration_game_s, CAST(NULL AS VARCHAR) AS player, CAST(NULL AS VARCHAR) AS host_pc, CAST(NULL AS VARCHAR) AS exclude_reason WHERE false;
+
 --changeset wafl:view-games runAlways:true failOnError:false
 CREATE OR REPLACE VIEW games AS SELECT * FROM read_parquet('/parquet/games/*.parquet', hive_partitioning=true, union_by_name=true);
+
+--changeset wafl:stub-hosts runAlways:true
+-- empty typed placeholder so dashboards work before the first game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW hosts AS SELECT CAST(NULL AS VARCHAR) AS host_pc, CAST(NULL AS VARCHAR) AS os, CAST(NULL AS VARCHAR) AS cpu, CAST(NULL AS UINTEGER) AS cores, CAST(NULL AS UBIGINT) AS ram_mb, CAST(NULL AS VARCHAR) AS gpu, CAST(NULL AS UINTEGER) AS ram_speed_mhz WHERE false;
 
 --changeset wafl:view-hosts runAlways:true failOnError:false
 CREATE OR REPLACE VIEW hosts AS SELECT * FROM read_parquet('/parquet/hosts/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-mem_samples runAlways:true
+-- empty typed placeholder so dashboards work before the first game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW mem_samples AS SELECT CAST(NULL AS UINTEGER) AS t_s, CAST(NULL AS UINTEGER) AS rss_mb, CAST(NULL AS UINTEGER) AS addr32_mb, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
 --changeset wafl:view-mem_samples runAlways:true failOnError:false
 CREATE OR REPLACE VIEW mem_samples AS SELECT * FROM read_parquet('/parquet/mem_samples/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-sim_speed runAlways:true
+-- empty typed placeholder so dashboards work before the first game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW sim_speed AS SELECT CAST(NULL AS UINTEGER) AS t_session_s, CAST(NULL AS UINTEGER) AS t_game_s, CAST(NULL AS FLOAT) AS heap_mb, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
 --changeset wafl:view-sim_speed runAlways:true failOnError:false
 CREATE OR REPLACE VIEW sim_speed AS SELECT * FROM read_parquet('/parquet/sim_speed/*/*.parquet', hive_partitioning=true, union_by_name=true);
+
+--changeset wafl:stub-log_events runAlways:true
+-- empty typed placeholder so dashboards work before the first game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW log_events AS SELECT CAST(NULL AS UINTEGER) AS game_minute, CAST(NULL AS VARCHAR) AS category, CAST(NULL AS UINTEGER) AS count, CAST(NULL AS BIGINT) AS game_id WHERE false;
 
 --changeset wafl:view-log_events runAlways:true failOnError:false
 CREATE OR REPLACE VIEW log_events AS SELECT * FROM read_parquet('/parquet/log_events/*/*.parquet', hive_partitioning=true, union_by_name=true);
