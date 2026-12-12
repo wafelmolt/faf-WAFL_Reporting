@@ -1,16 +1,33 @@
-# WAFL_OUT = absolute path of the output_dir of wafl-reporting (Parquet); mounted read-only at the same path.
-# Grafana's DuckDB plugin is unsigned and needs a glibc image (not Alpine).
+# Nothing to install on the host except Docker.
+#   WAFL_OUT=/abs/path/to/output_dir docker compose up -d      (up: db-init runs, then Grafana)
+#   docker compose down                                        (down: the volume keeps the Grafana state)
+# db-init (Liquibase) replays docker/db-init/changelog.sql into wafl.duckdb at every start.
 services:
+  db-init:
+    build: ./db-init
+    command: >
+      --url=jdbc:duckdb:/data/wafl.duckdb --driver=org.duckdb.DuckDBDriver
+      --changelog-file=changelog.sql --search-path=/changelog update
+    user: root
+    volumes:
+      - ./db-init:/changelog:ro
+      - db:/data
+      - ${WAFL_OUT:?set WAFL_OUT to the output_dir of wafl-reporting}:/parquet:ro
   grafana:
     image: grafana/grafana:latest-ubuntu
+    depends_on:
+      db-init:
+        condition: service_completed_successfully
     ports:
       - "3000:3000"
     environment:
+      # unsigned community plugin, downloaded by Grafana at start (v0.4.6 = DuckDB 1.5.6)
+      GF_INSTALL_PLUGINS: https://github.com/motherduckdb/grafana-duckdb-datasource/releases/download/v0.4.6/motherduck-duckdb-datasource-0.4.6.zip;motherduck-duckdb-datasource
       GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: motherduck-duckdb-datasource
     volumes:
-      - ./plugins/motherduck-duckdb-datasource:/var/lib/grafana/plugins/motherduck-duckdb-datasource:ro
-      - ./wafl.duckdb:/data/wafl.duckdb:ro
-      - ${WAFL_OUT:?set WAFL_OUT to the output_dir}:${WAFL_OUT}:ro
+      - db:/data:ro
+      - ${WAFL_OUT:?set WAFL_OUT to the output_dir of wafl-reporting}:/parquet:ro
       - grafana-data:/var/lib/grafana
 volumes:
+  db:
   grafana-data:
