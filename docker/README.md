@@ -11,7 +11,7 @@ WAFL_OUT=/abs/path/to/output_dir docker compose up -d   # builds db-init, create
 docker compose down
 ```
 
-- `db-init` is Liquibase with the DuckDB JDBC driver (1.5.6.0, same DuckDB as the plugin v0.4.6). It runs `db-init/changelog.sql` at every start (`runAlways`): one view per Parquet table plus `mem_by_game` (joins `games`: player, host, exclusion). Views over a table with no file yet fail and are skipped (`failOnError:false`) until a game with that data is ingested.
+- `db-init` is Liquibase with the DuckDB JDBC driver (1.5.6.0, same DuckDB as the plugin v0.4.6). It runs `db-init/changelog.sql` (copied into the image: `docker compose build db-init` after editing it) at every start (`runAlways`): one view per Parquet table plus `mem_by_game` (joins `games`: player, host, exclusion). Views over a table with no file yet fail and are skipped (`failOnError:false`) until a game with that data is ingested.
 - Schema changes = a new changeset in `db-init/changelog.sql`.
 - Grafana downloads the unsigned plugin itself (`GF_INSTALL_PLUGINS`).
 
