@@ -1,0 +1,367 @@
+{
+  "uid": "wafl-memory",
+  "title": "WAFL - Memory and sim speed per game",
+  "tags": [
+    "wafl",
+    "reporting"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "",
+  "templating": {
+    "list": [
+      {
+        "name": "game",
+        "label": "Games",
+        "type": "query",
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "wafl-duckdb"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": null,
+        "query": "SELECT game_id FROM games WHERE exclude_reason IS NULL ORDER BY game_id DESC LIMIT 20",
+        "definition": "games",
+        "refresh": 2,
+        "sort": 0,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Games",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "SELECT g.game_id, g.player, g.host_pc, round(g.duration_game_s/60.0,1) AS duration_min, max(m.addr32_mb) AS max_addr32_mb, max(m.rss_mb) AS max_rss_mb, g.exclude_reason FROM games g LEFT JOIN mem_samples m ON g.game_id = CAST(m.game_id AS VARCHAR) GROUP BY ALL ORDER BY g.game_id DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "type": "barchart",
+      "title": "Max 32-bit address space per game (MB)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "SELECT g.game_id AS game, max(m.addr32_mb) AS max_addr32_mb FROM games g JOIN mem_samples m ON g.game_id = CAST(m.game_id AS VARCHAR) WHERE g.exclude_reason IS NULL GROUP BY g.game_id ORDER BY g.game_id",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decmbytes",
+          "max": 4096,
+          "custom": {}
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "game",
+        "orientation": "auto",
+        "showValue": "auto"
+      }
+    },
+    {
+      "id": 3,
+      "type": "trend",
+      "title": "32-bit address space (MB) per session minute",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "SELECT game_id AS game, CAST(t_s/60.0 AS DOUBLE) AS minute, addr32_mb FROM mem_by_game WHERE NOT excluded AND game_id IN (${game:sqlstring}) ORDER BY game_id, t_s",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "game"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decmbytes",
+          "custom": {
+            "axisLabel": "MB",
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "trend",
+      "title": "RSS (MB) per session minute",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "SELECT game_id AS game, CAST(t_s/60.0 AS DOUBLE) AS minute, rss_mb FROM mem_by_game WHERE NOT excluded AND game_id IN (${game:sqlstring}) ORDER BY game_id, t_s",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "game"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decmbytes",
+          "custom": {
+            "axisLabel": "MB",
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ]
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "trend",
+      "title": "Sim speed (game s / real s)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "SELECT game_id AS game, CAST(t_game_s/60.0 AS DOUBLE) AS minute, CAST((t_game_s - lag(t_game_s) OVER w) AS DOUBLE) / NULLIF(t_session_s - lag(t_session_s) OVER w, 0) AS speed FROM sim_speed WHERE game_id IN (${game:sqlstring}) WINDOW w AS (PARTITION BY game_id ORDER BY t_session_s) ORDER BY game_id, t_session_s",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "game"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "axisLabel": "speed",
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ]
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "trend",
+      "title": "Lua heap (MB)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 26,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "SELECT game_id AS game, CAST(t_game_s/60.0 AS DOUBLE) AS minute, heap_mb FROM sim_speed WHERE game_id IN (${game:sqlstring}) ORDER BY game_id, t_game_s",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "game"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "decmbytes",
+          "custom": {
+            "axisLabel": "MB",
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ]
+        }
+      }
+    }
+  ]
+}

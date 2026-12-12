@@ -15,6 +15,9 @@ docker compose down
 - Schema changes = a new changeset in `db-init/changelog.sql`. `wafl.duckdb` only holds views, so `db-init` deletes and rebuilds it at every start (Liquibase on DuckDB cannot find its own `DATABASECHANGELOG` table again on a second run: checked locally with Liquibase 5.0.5 and `duckdb_jdbc` 1.5.6.0, including with `--default-schema-name`/`--liquibase-schema-name`). Grafana keeps the deleted file open until restarted, so to refresh a running stack use `docker compose up -d --force-recreate db-init grafana` (no full `down` needed; `down` then `up` also works). If you ever need tables that are not recomputable (materialised caches, reference tables), stop deleting the file and switch to versioned SQL migrations with a persistent `schema_migrations` table (option B discussed in the PR #29 thread).
 - Grafana downloads the unsigned plugin itself (`GF_INSTALL_PLUGINS`).
 
+## Dashboards
+`docker/dashboards/memory.json`: games table, max 32-bit address space per game, address space / RSS / Lua heap / sim speed curves per minute (variable `game` = games to compare). Import it in Grafana: Dashboards > New > Import > upload the file (datasource uid `wafl-duckdb`, provisioned by the compose file).
+
 ## Optional ingester
 
 ```sh
