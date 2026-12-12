@@ -33,9 +33,14 @@ services:
       - ${WAFL_OUT:?set WAFL_OUT to the output folder}:/out
   db-init:
     build: ./db-init
-    command: >
-      --url=jdbc:duckdb:/data/wafl.duckdb --driver=org.duckdb.DuckDBDriver
-      --changelog-file=changelog.sql --search-path=/liquibase/changelog update
+    # Liquibase cannot track its own tables on DuckDB (it does not find DATABASECHANGELOG again on the 2nd run),
+    # and the file only holds views, so it is rebuilt from scratch at every start.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >
+        rm -f /data/wafl.duckdb &&
+        /liquibase/liquibase --url=jdbc:duckdb:/data/wafl.duckdb --driver=org.duckdb.DuckDBDriver
+        --changelog-file=changelog.sql --search-path=/liquibase/changelog update
     user: root
     volumes:
       - db:/data
