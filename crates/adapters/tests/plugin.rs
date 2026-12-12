@@ -1,12 +1,19 @@
 //! Loads the example plugin built for wasm32 (set WAFL_TEST_PLUGIN to its path; skipped otherwise, CI sets it).
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use wafl_adapters::{Budget, GlobalLimits, Limits, WasmPlugin, check_plugin};
 use wafl_core::{Files, Middleware};
 
 /// Copy next to its registry under the name the contract wants (`example.wasm`).
 fn staged() -> Option<PathBuf> {
     let p = std::env::var_os("WAFL_TEST_PLUGIN")?;
-    let d = std::env::temp_dir().join(format!("wafl-plugin-test-{}", std::process::id()));
+    // one folder per test: parallel tests must not copy over a file another one has loaded (locked on Windows)
+    static N: AtomicUsize = AtomicUsize::new(0);
+    let d = std::env::temp_dir().join(format!(
+        "wafl-plugin-test-{}-{}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ));
     std::fs::create_dir_all(&d).unwrap();
     std::fs::copy(&p, d.join("example.wasm")).unwrap();
     std::fs::copy(
