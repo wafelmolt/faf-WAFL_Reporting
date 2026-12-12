@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "Minimal wafl-reporting plugin (ABI v1): documents the contract, used to test the loader"
+description = "Minimal wafl-reporting plugin (ABI 1.0): documents the contract, used to test the loader"
 
 [lib]
 crate-type = ["cdylib"]

@@ -1,3 +1,4 @@
+use crate::plugin::{GlobalLimits, PluginLimits};
 use anyhow::{Context, Result};
 use directories::{BaseDirs, ProjectDirs};
 use serde::{Deserialize, Serialize};
@@ -29,6 +30,12 @@ pub struct Config {
     /// Names of the plugins to enable (`<plugins_dir>/<name>.wasm`); `--plugins a,b` or `WAFL_ENABLE_PLUGINS=a,b`.
     #[serde(default)]
     pub plugins: Vec<String>,
+    /// Per-plugin limits: `[plugin.<vendor>.<name>]` with `max_input_mb`, `max_memory_mb`, `timeout_s`.
+    #[serde(default)]
+    pub plugin: PluginLimits,
+    /// `[plugin_global]`: `max_memory_mb`, shared by every concurrent plugin call.
+    #[serde(default)]
+    pub plugin_global: GlobalLimits,
     #[serde(default = "d_interval")]
     pub interval_s: u64,
     /// A game whose log was not written for this long is considered finished.
@@ -71,6 +78,8 @@ impl Config {
             hw_json: None,
             bridge_log: None,
             plugins: vec![],
+            plugin: PluginLimits::new(),
+            plugin_global: GlobalLimits::default(),
             interval_s: d_interval(),
             settle_s: d_settle(),
         };

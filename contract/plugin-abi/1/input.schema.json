@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wafl-reporting plugin run() input, ABI 1.x (unknown fields must be ignored)",
+  "type": "object",
+  "required": ["game_id", "now", "files"],
+  "properties": {
+    "game_id": { "type": "string", "minLength": 1 },
+    "now": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
+    "host": { "type": "object", "properties": { "os": { "type": "string" } } },
+    "files": { "type": "object", "additionalProperties": { "type": "string" } }
+  }
+}

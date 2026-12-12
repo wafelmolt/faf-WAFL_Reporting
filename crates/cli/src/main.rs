@@ -6,6 +6,7 @@ use wafl_core::{GameSource, HostProbe, SeriesStore, ingest_game, ingest_new};
 
 const USAGE: &str = "usage: wafl-reporting ingest [GAME_ID...]   (no id = every game folder)\n       wafl-reporting probe-host [GAME_ID]   (writes hw.json in the game folder, or prints it)\n       wafl-reporting watch   (every interval_s: ingest the finished games missing from the journal; see README)
        ingest and watch accept --plugins a,b (WASM middlewares from the plugins folder, also WAFL_ENABLE_PLUGINS)
+       wafl-reporting plugin-check <plugin.wasm> [--vectors DIR]   (contract conformance, exit code != 0 on failure)
        wafl-reporting config-path";
 
 fn main() -> Result<()> {
@@ -13,6 +14,7 @@ fn main() -> Result<()> {
     let cmd = a.next().unwrap_or_default();
     let mut plugins: Option<Vec<String>> = None;
     let mut ids = Vec::new();
+    let mut vectors: Option<std::path::PathBuf> = None;
     while let Some(x) = a.next() {
         if x == "--plugins" {
             let v = a.next().context("--plugins needs a comma-separated list")?;
@@ -22,6 +24,8 @@ fn main() -> Result<()> {
                     .map(String::from)
                     .collect(),
             );
+        } else if x == "--vectors" {
+            vectors = Some(a.next().context("--vectors needs a folder")?.into());
         } else {
             ids.push(x);
         }
@@ -41,6 +45,21 @@ fn main() -> Result<()> {
     }
     match cmd.as_str() {
         "config-path" => println!("{}", Config::path()?.display()),
+        "plugin-check" => {
+            let p = ids.first().context("plugin-check needs a .wasm path")?;
+            let res = wafl_adapters::check_plugin(std::path::Path::new(p), vectors.as_deref())?;
+            let mut bad = 0;
+            for c in &res {
+                match &c.error {
+                    None => println!("ok    {}", c.name),
+                    Some(e) => {
+                        bad += 1;
+                        println!("FAIL  {}: {e}", c.name)
+                    }
+                }
+            }
+            anyhow::ensure!(bad == 0, "{bad} check(s) failed");
+        }
         "probe-host" => {
             let mut host = SysProbe.probe();
             // per-machine manual values, e.g. {"ram_speed_mhz": 6000}
@@ -74,6 +93,8 @@ fn main() -> Result<()> {
             let mw = load_plugins(
                 &cfg.plugins_path()?,
                 plugins.as_deref().unwrap_or(&cfg.plugins),
+                &cfg.plugin,
+                cfg.plugin_global,
             )?;
             let ids = if ids.is_empty() { src.game_ids()? } else { ids };
             for id in &ids {
@@ -96,6 +117,8 @@ fn main() -> Result<()> {
             let mw = load_plugins(
                 &cfg.plugins_path()?,
                 plugins.as_deref().unwrap_or(&cfg.plugins),
+                &cfg.plugin,
+                cfg.plugin_global,
             )?;
             loop {
                 match ingest_new(&src, &parser, &store, &mw, cfg.settle_s) {
