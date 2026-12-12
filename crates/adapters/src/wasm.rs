@@ -1,0 +1,45 @@
+use anyhow::{Context, Result};
+use std::path::Path;
+use wafl_core::{Kind, LogEvent, LogParser, MemSample, SimSpeed};
+use wasmtime::{Engine, Instance, Module, Store};
+
+/// Runs the parsers module (`wafl-parsers` built for wasm32-unknown-unknown). A fresh instance per call.
+pub struct WasmParser {
+    engine: Engine,
+    module: Module,
+}
+
+impl WasmParser {
+    pub fn load(path: &Path) -> Result<Self> {
+        let engine = Engine::default();
+        let module = Module::from_file(&engine, path)
+            .with_context(|| format!("cannot load {} (build it: see README)", path.display()))?;
+        Ok(Self { engine, module })
+    }
+
+    fn call(&self, kind: Kind, text: &str) -> Result<String> {
+        let mut store = Store::new(&self.engine, ());
+        let inst = Instance::new(&mut store, &self.module, &[])?;
+        let mem = inst.get_memory(&mut store, "memory").context("no memory export")?;
+        let alloc = inst.get_typed_func::<u32, u32>(&mut store, "alloc")?;
+        let parse = inst.get_typed_func::<(u32, u32, u32), u64>(&mut store, "parse")?;
+        let len = u32::try_from(text.len()).context("input over 4 GiB")?;
+        let ptr = alloc.call(&mut store, len)?;
+        mem.write(&mut store, ptr as usize, text.as_bytes())?;
+        let r = parse.call(&mut store, (kind as u32, ptr, len))?;
+        let (p, n) = ((r >> 32) as usize, (r & 0xffff_ffff) as usize);
+        let mut buf = vec![0; n];
+        mem.read(&store, p, &mut buf)?;
+        Ok(String::from_utf8(buf)?)
+    }
+}
+
+impl LogParser for WasmParser {
+    fn parse_memlog(&self, text: &str) -> Result<Vec<MemSample>> {
+        Ok(serde_json::from_str(&self.call(Kind::MemLog, text)?)?)
+    }
+
+    fn parse_gamelog(&self, text: &str) -> Result<(Vec<SimSpeed>, Vec<LogEvent>)> {
+        Ok(serde_json::from_str(&self.call(Kind::GameLog, text)?)?)
+    }
+}
