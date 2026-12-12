@@ -56,6 +56,10 @@ Done: `fa-mem.log`, `Session time / Game time` lines, `Invalid args to yield` co
 
 License: MIT.
 
+## Watch mode
+
+`wafl-reporting watch` ingests, every `interval_s`, each game of `game_log_dir` (`game_<id>.log`; optional `memlog_dir` with `fa-mem-<id>.log`, `audit_dir` with `audit-<id>.xml`, `hw_json`) that is missing from the journal (`state_db`, default `<output_dir>/ingest.duckdb`) and idle for `settle_s` seconds (default 120). Config keys can be overridden by `WAFL_*` environment variables (see `config.rs`). A `wafl_parsers.wasm` in `plugins_dir` overrides the default parsers. The Docker image and compose service are in `docker/`.
+
 ## Scripts
 
 `scripts/fa-mem.sh` (Linux, gawk): once a minute memory sampling of `ForgedAlliance.exe`, one log per game session, `~/fa-mem/fa-mem-<game id>.log` (`FA_MEM_DIR` to change), so `fa-mem.log` can be matched to a game. Supersedes `tools/memory/fa-mem.sh` of faf-WAFL_Perf.

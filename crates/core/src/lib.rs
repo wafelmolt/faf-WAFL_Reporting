@@ -105,6 +105,14 @@ pub trait GameSource {
     fn game_ids(&self) -> Result<Vec<String>>;
     /// Text of `file` in the game folder, `None` if absent.
     fn read(&self, game_id: &str, file: &str) -> Result<Option<String>>;
+    /// Seconds since the game's files were last written (`None` if it has none).
+    fn idle_secs(&self, game_id: &str) -> Result<Option<u64>>;
+}
+
+/// Driven port: journal of the games already ingested (avoids costly re-checks).
+pub trait IngestLog {
+    fn is_done(&self, game_id: &str) -> Result<bool>;
+    fn mark(&self, game: &Game) -> Result<()>;
 }
 
 /// Driven port: where series go.
@@ -165,4 +173,30 @@ pub fn ingest_game(
 
 pub fn host_json(h: &Host) -> Result<String> {
     Ok(serde_json::to_string_pretty(h)?)
+}
+
+/// Ingests every game not in the journal whose files have been idle for `settle_s` (a game still being
+/// written is left for a later pass). A failing game is reported and retried on the next pass
+/// (shortcut: no back-off).
+pub fn ingest_new(
+    src: &dyn GameSource,
+    parser: &dyn LogParser,
+    store: &dyn SeriesStore,
+    log: &dyn IngestLog,
+    settle_s: u64,
+) -> Result<Vec<Game>> {
+    let mut done = Vec::new();
+    for id in src.game_ids()? {
+        if log.is_done(&id)? || src.idle_secs(&id)?.is_none_or(|s| s < settle_s) {
+            continue;
+        }
+        match ingest_game(src, parser, store, &id) {
+            Ok(g) => {
+                log.mark(&g)?;
+                done.push(g);
+            }
+            Err(e) => eprintln!("game {id}: {e:#}"),
+        }
+    }
+    Ok(done)
 }
