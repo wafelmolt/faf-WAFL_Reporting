@@ -75,6 +75,7 @@ services:
       - db:/data:ro
       - ${WAFL_OUT:?set WAFL_OUT to the output_dir of wafl-reporting}:/parquet:ro
       - grafana-data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
 volumes:
   db:
   grafana-data:

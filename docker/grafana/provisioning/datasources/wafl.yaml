@@ -1,0 +1,9 @@
+apiVersion: 1
+datasources:
+  - name: WAFL
+    uid: wafl-duckdb
+    type: motherduck-duckdb-datasource
+    access: proxy
+    isDefault: true
+    jsonData:
+      path: /data/wafl.duckdb
