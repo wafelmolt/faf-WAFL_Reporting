@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use std::path::Path;
-use wafl_core::{Kind, LogEvent, LogParser, MemSample, SimSpeed};
+use wafl_core::{Kind, LogEvent, LogParser, MemSample, SimSpeed, Table};
 use wasmtime::{Engine, Instance, Module, Store};
 
 /// Runs the parsers module (`wafl-parsers` built for wasm32-unknown-unknown). A fresh instance per call.
@@ -41,5 +41,10 @@ impl LogParser for WasmParser {
 
     fn parse_gamelog(&self, text: &str) -> Result<(Vec<SimSpeed>, Vec<LogEvent>)> {
         Ok(serde_json::from_str(&self.call(Kind::GameLog, text)?)?)
+    }
+
+    fn parse_audit(&self, xml: &str) -> Result<Vec<Table>> {
+        let r: Result<Vec<Table>, String> = serde_json::from_str(&self.call(Kind::Audit, xml)?)?;
+        r.map_err(anyhow::Error::msg)
     }
 }

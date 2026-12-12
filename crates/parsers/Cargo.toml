@@ -11,3 +11,4 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 wafl-core = { path = "../core" }
 serde_json.workspace = true
+roxmltree = "0.21.3"

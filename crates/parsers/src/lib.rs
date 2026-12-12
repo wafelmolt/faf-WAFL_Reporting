@@ -3,7 +3,7 @@
 //! WASM ABI: `alloc(len) -> ptr`, `parse(kind, ptr, len) -> (out_ptr << 32 | out_len)`;
 //! the result is JSON. One fresh instance per call, so nothing is ever freed.
 use std::collections::BTreeMap;
-use wafl_core::{Kind, LogEvent, MemSample, SimSpeed};
+use wafl_core::{Cell, Kind, LogEvent, MemSample, SimSpeed, Table};
 
 fn hms(s: &str) -> Option<u32> {
     let mut it = s.split(':').map(|p| p.parse::<u32>().ok());
@@ -57,9 +57,75 @@ pub fn parse_gamelog(text: &str) -> (Vec<SimSpeed>, Vec<LogEvent>) {
     (speed, events)
 }
 
+/// Elements of the audit that become a table `<name>` (attributes + `text` for elements with text).
+/// Each row also gets the attributes of its parent element as `p_<attr>` (e.g. `force` -> its `decision`).
+const AUDIT_TABLES: &[&str] = &[
+    "armee", "performance", "echantillon", "pont", "llm", "appel", "levier", "ordre", "creux", "menace",
+    "decision", "force", "constat", "vu", "mort", "acu", "amelioration",
+];
+
+fn snake(s: &str) -> String {
+    let mut o = String::new();
+    for c in s.chars() {
+        if c.is_ascii_uppercase() {
+            o.push('_');
+            o.push(c.to_ascii_lowercase());
+        } else {
+            o.push(c);
+        }
+    }
+    o
+}
+
+fn cell(v: &str) -> Cell {
+    match v {
+        "true" => Cell::Bool(true),
+        "false" => Cell::Bool(false),
+        "" => Cell::Null,
+        _ => v.parse().map(Cell::Int).or_else(|_| v.parse().map(Cell::Num)).unwrap_or_else(|_| Cell::Str(v.to_string())),
+    }
+}
+
+/// Fails if the root is not a `schemaVersion="1.x"` audit (the XSD `audit-1.1.xsd` lives in faf-WAFL_LLMCommander).
+pub fn parse_audit(xml: &str) -> Result<Vec<Table>, String> {
+    let doc = roxmltree::Document::parse(xml).map_err(|e| e.to_string())?;
+    let root = doc.root_element();
+    if root.tag_name().name() != "audit" || !root.attribute("schemaVersion").is_some_and(|v| v.starts_with("1.")) {
+        return Err("not an audit schemaVersion 1.x".into());
+    }
+    let mut maps: BTreeMap<&str, Vec<BTreeMap<String, Cell>>> = BTreeMap::new();
+    for n in root.descendants().filter(|n| n.is_element()) {
+        let name = n.tag_name().name();
+        let Some(&name) = AUDIT_TABLES.iter().find(|t| **t == name) else { continue };
+        let mut row = BTreeMap::new();
+        for a in n.attributes() {
+            row.insert(snake(a.name()), cell(a.value()));
+        }
+        let text: String = n.children().filter(|c| c.is_text()).filter_map(|c| c.text()).collect();
+        if !text.trim().is_empty() {
+            row.insert("text".into(), Cell::Str(text.trim().to_string()));
+        }
+        if let Some(p) = n.parent_element().filter(|p| p != &root) {
+            for a in p.attributes() {
+                row.insert(format!("p_{}", snake(a.name())), cell(a.value()));
+            }
+        }
+        maps.entry(name).or_default().push(row);
+    }
+    Ok(maps
+        .into_iter()
+        .map(|(name, rows)| {
+            let columns: Vec<String> = rows.iter().flat_map(|r| r.keys().cloned()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+            let rows = rows.iter().map(|r| columns.iter().map(|c| r.get(c).cloned().unwrap_or(Cell::Null)).collect()).collect();
+            Table { name: name.into(), columns, rows }
+        })
+        .collect())
+}
+
 fn run(kind: u32, text: &str) -> String {
     match kind {
         k if k == Kind::MemLog as u32 => serde_json::to_string(&parse_memlog(text)),
+        k if k == Kind::Audit as u32 => serde_json::to_string(&parse_audit(text)),
         _ => serde_json::to_string(&parse_gamelog(text)),
     }
     .unwrap_or_default()
@@ -91,6 +157,20 @@ mod tests {
         let s = parse_memlog("23:59:30 rss=1Mo adresses32=2Mo\n00:00:30 rss=3Mo adresses32=4Mo\njunk\n");
         assert_eq!(s.iter().map(|m| m.t_s).collect::<Vec<_>>(), [0, 60]);
         assert_eq!(s[1].addr32_mb, 4);
+    }
+
+    #[test]
+    fn audit() {
+        let t = parse_audit(
+            r#"<audit schemaVersion="1.1"><performance duree="9"><echantillon jeu="3" vitesse="0.97" heapMax="5"/></performance>
+               <decision t="1" valeur="X"><force categorie="land" nous="2"/></decision><constat code="c">hello</constat></audit>"#,
+        )
+        .unwrap();
+        let f = t.iter().find(|t| t.name == "force").unwrap();
+        assert_eq!(f.columns, ["categorie", "nous", "p_t", "p_valeur"]);
+        assert_eq!(f.rows[0][1], Cell::Int(2));
+        assert_eq!(t.iter().find(|t| t.name == "echantillon").unwrap().rows[0][3], Cell::Num(0.97));
+        assert!(parse_audit("<audit schemaVersion=\"2.0\"/>").is_err());
     }
 
     #[test]
