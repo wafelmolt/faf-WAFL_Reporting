@@ -23,6 +23,16 @@ WAFL_OUT=... WAFL_GAME_LOGS=... WAFL_MEMLOGS=... WAFL_AUDITS=... docker compose 
 
 Uses the image published by CI (`ghcr.io/wafelmolt/faf-wafl_reporting-ingest`, tag `snapshot` by default, `WAFL_INGEST_TAG=X.Y.Z` for a release) and, with `--build`, builds it from source (multi-stage, first build compiles Rust) and runs `wafl-reporting watch`: every `WAFL_INTERVAL_S` (60) seconds it ingests each game in `WAFL_GAME_LOGS` that has no `games/<id>.parquet` yet (written last, so it is the journal; the `ingest_log` view exposes it in DuckDB) and whose `game_<id>.log` has not been written for 2 minutes. `fa-mem-<id>.log` comes from `scripts/fa-mem.sh`, `audit-<id>.xml` from the LLM Commander audit tool. Inputs are mounted read-only; a `wafl_parsers.wasm` in `WAFL_PLUGINS` (default `docker/plugins`) replaces the built-in parsers. Plugins: put `<name>.wasm` in `WAFL_PLUGINS` and enable it with `WAFL_ENABLE_PLUGINS=name1,name2` (a missing file stops the ingester at startup); `WAFL_BRIDGE_LOG` mounts the bridge journal read-only for plugins that need it. Set `WAFL_UID`/`WAFL_GID` to your user (default 1000). Not tested with Docker.
 
+## Optional Grafana MCP server
+
+Lets an MCP client on your machine (for example a local Claude Code session) read dashboards and data sources through Grafana.
+
+1. In Grafana: *Administration > Users and access > Service accounts*, create one with the **Viewer** role, add a token.
+2. `GRAFANA_SERVICE_ACCOUNT_TOKEN=<token> docker compose --profile mcp up -d`
+3. Point the client at `http://127.0.0.1:8000/mcp` (streamable HTTP; health check `http://127.0.0.1:8000/healthz`).
+
+The server runs with `--disable-write`, is bound to the loopback and is not reachable from the cloud. **Untested**; also unchecked whether its tools can run queries against the community DuckDB data source (its SQL tools target ClickHouse, PostgreSQL, MySQL...); if not, the client reads the Parquet files directly through DuckDB instead.
+
 Example panel queries:
 
 ```sql
