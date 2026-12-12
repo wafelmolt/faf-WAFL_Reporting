@@ -73,16 +73,6 @@ impl SeriesStore for ParquetStore {
     fn write_game(&self, g: &Game, s: &Series) -> Result<()> {
         let id = &g.game_id;
         anyhow::ensure!(!id.contains(['/', '\\']) && !id.starts_with('.'), "bad game id");
-        self.put(
-            &format!("games/{id}.parquet"),
-            vec![
-                ("game_id", strs([id.as_str()].into_iter()), false),
-                ("duration_game_s", u32s([g.duration_game_s].into_iter()), false),
-                ("player", opt([g.player.as_deref()].into_iter()), true),
-                ("host_pc", opt([g.host_pc.as_deref()].into_iter()), true),
-                ("exclude_reason", opt([g.exclude_reason.as_deref()].into_iter()), true),
-            ],
-        )?;
         let p = |t: &str| format!("{t}/game_id={id}/data.parquet");
         self.put(
             &p("mem_samples"),
@@ -115,6 +105,17 @@ impl SeriesStore for ParquetStore {
                 ("category", strs(s.events.iter().map(|e| e.category.as_str())), false),
                 ("count", u32s(s.events.iter().map(|e| e.count)), false),
             ],
+        )?;
+        // written last: its presence means the game is complete (see has_game)
+        self.put(
+            &format!("games/{id}.parquet"),
+            vec![
+                ("game_id", strs([id.as_str()].into_iter()), false),
+                ("duration_game_s", u32s([g.duration_game_s].into_iter()), false),
+                ("player", opt([g.player.as_deref()].into_iter()), true),
+                ("host_pc", opt([g.host_pc.as_deref()].into_iter()), true),
+                ("exclude_reason", opt([g.exclude_reason.as_deref()].into_iter()), true),
+            ],
         )
     }
 
@@ -132,5 +133,10 @@ impl SeriesStore for ParquetStore {
                 ("ram_speed_mhz", Arc::new(UInt32Array::from_iter([h.ram_speed_mhz])), true),
             ],
         )
+    }
+
+    fn has_game(&self, id: &str) -> Result<bool> {
+        anyhow::ensure!(!id.contains(['/', '\\']) && !id.starts_with('.'), "bad game id");
+        Ok(self.0.join(format!("games/{id}.parquet")).is_file())
     }
 }

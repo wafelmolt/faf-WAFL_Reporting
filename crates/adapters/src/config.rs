@@ -24,9 +24,6 @@ pub struct Config {
     pub audit_dir: Option<PathBuf>,
     #[serde(default)]
     pub hw_json: Option<PathBuf>,
-    /// Journal of ingested games (DuckDB file owned by the ingester); default `<output_dir>/ingest.duckdb`.
-    #[serde(default)]
-    pub state_db: Option<PathBuf>,
     #[serde(default = "d_interval")]
     pub interval_s: u64,
     /// A game whose log was not written for this long is considered finished.
@@ -54,7 +51,7 @@ impl Config {
             return Ok(c.with_env());
         }
         let home = BaseDirs::new().context("no home directory")?.home_dir().join("wafl-reporting");
-        let c = Self { input_dir: home.join("games"), output_dir: home.join("out"), parsers_wasm: None, plugins_dir: None, game_log_dir: None, memlog_dir: None, audit_dir: None, hw_json: None, state_db: None, interval_s: d_interval(), settle_s: d_settle() };
+        let c = Self { input_dir: home.join("games"), output_dir: home.join("out"), parsers_wasm: None, plugins_dir: None, game_log_dir: None, memlog_dir: None, audit_dir: None, hw_json: None, interval_s: d_interval(), settle_s: d_settle() };
         std::fs::create_dir_all(p.parent().unwrap())?;
         std::fs::write(&p, toml::to_string_pretty(&c)?)?;
         eprintln!("created default config {}", p.display());
@@ -62,7 +59,7 @@ impl Config {
     }
 
     /// Environment overrides (containers have no user config): WAFL_INPUT_DIR, WAFL_OUTPUT_DIR, WAFL_PARSERS_WASM, WAFL_PLUGINS_DIR,
-    /// WAFL_GAME_LOG_DIR, WAFL_MEMLOG_DIR, WAFL_AUDIT_DIR, WAFL_HW_JSON, WAFL_STATE_DB, WAFL_INTERVAL_S, WAFL_SETTLE_S.
+    /// WAFL_GAME_LOG_DIR, WAFL_MEMLOG_DIR, WAFL_AUDIT_DIR, WAFL_HW_JSON, WAFL_INTERVAL_S, WAFL_SETTLE_S.
     fn with_env(mut self) -> Self {
         let p = |k: &str| std::env::var_os(k).map(PathBuf::from);
         let n = |k: &str| std::env::var(k).ok()?.parse::<u64>().ok();
@@ -74,7 +71,6 @@ impl Config {
         self.memlog_dir = p("WAFL_MEMLOG_DIR").or(self.memlog_dir);
         self.audit_dir = p("WAFL_AUDIT_DIR").or(self.audit_dir);
         self.hw_json = p("WAFL_HW_JSON").or(self.hw_json);
-        self.state_db = p("WAFL_STATE_DB").or(self.state_db);
         self.interval_s = n("WAFL_INTERVAL_S").unwrap_or(self.interval_s);
         self.settle_s = n("WAFL_SETTLE_S").unwrap_or(self.settle_s);
         self

@@ -21,7 +21,7 @@ docker compose down
 WAFL_OUT=... WAFL_GAME_LOGS=... WAFL_MEMLOGS=... WAFL_AUDITS=... docker compose --profile ingest up -d --build
 ```
 
-Builds the `wafl-reporting` image from source (multi-stage, the first build takes ~15 min because of the embedded DuckDB) and runs `wafl-reporting watch`: every `WAFL_INTERVAL_S` (60) seconds it ingests each game in `WAFL_GAME_LOGS` that is not in the journal `ingest.duckdb` (in the output folder, owned by the ingester only: DuckDB allows one writer, so it is not the file Grafana reads) and whose `game_<id>.log` has not been written for 2 minutes. `fa-mem-<id>.log` comes from `scripts/fa-mem.sh`, `audit-<id>.xml` from the LLM Commander audit tool. Inputs are mounted read-only; a `wafl_parsers.wasm` in `WAFL_PLUGINS` (default `docker/plugins`) replaces the built-in parsers. Set `WAFL_UID`/`WAFL_GID` to your user (default 1000). Not tested with Docker.
+Builds the `wafl-reporting` image from source (multi-stage, first build compiles Rust) and runs `wafl-reporting watch`: every `WAFL_INTERVAL_S` (60) seconds it ingests each game in `WAFL_GAME_LOGS` that has no `games/<id>.parquet` yet (written last, so it is the journal; the `ingest_log` view exposes it in DuckDB) and whose `game_<id>.log` has not been written for 2 minutes. `fa-mem-<id>.log` comes from `scripts/fa-mem.sh`, `audit-<id>.xml` from the LLM Commander audit tool. Inputs are mounted read-only; a `wafl_parsers.wasm` in `WAFL_PLUGINS` (default `docker/plugins`) replaces the built-in parsers. Set `WAFL_UID`/`WAFL_GID` to your user (default 1000). Not tested with Docker.
 
 Example panel queries:
 

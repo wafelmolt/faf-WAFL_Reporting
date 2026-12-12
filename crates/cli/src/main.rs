@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use wafl_adapters::{Config, DuckLog, FsSource, LayoutSource, ParquetStore, SysProbe, WasmParser};
+use wafl_adapters::{Config, FsSource, LayoutSource, ParquetStore, SysProbe, WasmParser};
 use wafl_core::{GameSource, HostProbe, SeriesStore, ingest_game, ingest_new};
 
 const USAGE: &str = "usage: wafl-reporting ingest [GAME_ID...]   (no id = every game folder)\n       wafl-reporting probe-host [GAME_ID]   (writes hw.json in the game folder, or prints it)\n       wafl-reporting watch   (every interval_s: ingest the finished games missing from the journal; see README)
@@ -59,10 +59,9 @@ fn main() -> Result<()> {
                 hw_json: cfg.hw_json.clone(),
             };
             let store = ParquetStore(cfg.output_dir.clone());
-            let log = DuckLog(cfg.state_db.clone().unwrap_or_else(|| cfg.output_dir.join("ingest.duckdb")));
             let parser = WasmParser::load(&cfg.wasm_path()?)?;
             loop {
-                match ingest_new(&src, &parser, &store, &log, cfg.settle_s) {
+                match ingest_new(&src, &parser, &store, cfg.settle_s) {
                     Ok(v) => v.iter().for_each(|g| println!("{}: {} s of game time", g.game_id, g.duration_game_s)),
                     Err(e) => eprintln!("pass failed: {e:#}"),
                 }

@@ -58,7 +58,7 @@ License: MIT.
 
 ## Watch mode
 
-`wafl-reporting watch` ingests, every `interval_s`, each game of `game_log_dir` (`game_<id>.log`; optional `memlog_dir` with `fa-mem-<id>.log`, `audit_dir` with `audit-<id>.xml`, `hw_json`) that is missing from the journal (`state_db`, default `<output_dir>/ingest.duckdb`) and idle for `settle_s` seconds (default 120). Config keys can be overridden by `WAFL_*` environment variables (see `config.rs`). A `wafl_parsers.wasm` in `plugins_dir` overrides the default parsers. The Docker image and compose service are in `docker/`.
+`wafl-reporting watch` ingests, every `interval_s`, each game of `game_log_dir` (`game_<id>.log`; optional `memlog_dir` with `fa-mem-<id>.log`, `audit_dir` with `audit-<id>.xml`, `hw_json`) that has no `games/<id>.parquet` yet (written last: it is the journal) and is idle for `settle_s` seconds (default 120). Config keys can be overridden by `WAFL_*` environment variables (see `config.rs`). A `wafl_parsers.wasm` in `plugins_dir` overrides the default parsers. The Docker image and compose service are in `docker/`.
 
 ## Scripts
 

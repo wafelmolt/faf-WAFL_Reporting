@@ -4,7 +4,7 @@
 # db-init (Liquibase) replays docker/db-init/changelog.sql into wafl.duckdb at every start.
 services:
   # Optional ingester: `docker compose --profile ingest up -d`. Watches read-only bind mounts of the raw
-  # folders and ingests every finished game missing from ingest.duckdb (journal kept in the output folder).
+  # folders and ingests every finished game that has no games/<id>.parquet yet (the journal).
   ingest:
     profiles: ["ingest"]
     build:
