@@ -64,7 +64,9 @@ License: MIT.
 
 `ingest` and `watch` accept `--plugins a,b` (or `plugins = [...]` in the config, `WAFL_ENABLE_PLUGINS=a,b`): each name is loaded from `<plugins_dir>/<name>.wasm` (default `plugins/` next to `config.toml`, `WAFL_PLUGINS_DIR`); a missing file is an error at startup. A plugin runs between reading a game's raw files and parsing them: it reads the files it declares in `needs` (`{id}` = game id; `bridge.log` comes from `bridge_log` / `WAFL_BRIDGE_LOG`) and returns documents to add or replace, e.g. `audit-<id>.xml`, which then goes through the normal parsers (a document from a plugin wins over the one in the input folder). Plugins are built and published by their own repository; the integrator downloads the `.wasm` and drops it in the plugins folder, nothing is fetched automatically.
 
-ABI v1 (see `crates/plugin-example`): exports `memory`, `alloc(len) -> ptr`, `meta() -> (ptr << 32 | len)` returning `{"name","version","needs"}` JSON, and `run(ptr, len) -> (ptr << 32 | len)` taking `{"game_id","files":{name:text}}` and returning `{"files":{name:text}}` or `{"error":"..."}`. A fresh instance serves each call.
+The versioned contract (ABI 1.0, JSON Schemas, error codes and registry, limits) is in [`contract/plugin-abi/CONTRACT.md`](contract/plugin-abi/CONTRACT.md); `crates/plugin-example` is a minimal plugin. Check a plugin with `wafl-reporting plugin-check <plugin.wasm> [--vectors DIR]`.
+
+Limits are set in `config.toml`: `[plugin.<vendor>.<name>]` (`max_input_mb`, `max_memory_mb`, `timeout_s`) and `[plugin_global]` (`max_memory_mb`, shared by all plugins).
 
 ## Scripts
 

@@ -1,0 +1,10 @@
+{
+  "1": { "id": "bad_input", "summary": "The input JSON is malformed or a field has the wrong type." },
+  "2": { "id": "missing_needed_file", "summary": "A document the plugin cannot work without is absent." },
+  "3": { "id": "internal_error", "summary": "Unexpected failure inside the plugin." },
+  "4": { "id": "unsupported_abi", "summary": "The input uses a contract version the plugin does not understand." },
+  "100": { "id": "trap", "summary": "Host: the module trapped.", "hint": "Set WAFL_PLUGIN_DEBUG=1 to print the runtime's own message on the host side." },
+  "101": { "id": "invalid_output", "summary": "Host: the output is not valid JSON or does not match output.schema.json." },
+  "102": { "id": "undeclared_output", "summary": "Host: the plugin returned a file it does not list in `provides`." },
+  "103": { "id": "limit_exceeded", "summary": "Host: input size, memory or time limit exceeded.", "hint": "Raise it in [plugin.<vendor>.<name>] of config.toml." }
+}

@@ -1,6 +1,6 @@
 //! Example plugin: for `game_<id>.log` it adds `example-<id>.txt` containing the number of lines.
 //! Build: `cargo build --release -p wafl-plugin-example --target wasm32-unknown-unknown`, copy
-//! `wafl_plugin_example.wasm` to the plugins folder as `example.wasm`, enable it with `--plugins example`.
+//! `wafl_plugin_example.wasm` to the plugins folder as `example.wasm`, enable it with `--plugins example`; `example.errors.json` (here empty) is its error registry. ABI: contract/plugin-abi/CONTRACT.md.
 use serde_json::{Value, json};
 
 fn leak(v: Value) -> u64 {
@@ -18,7 +18,9 @@ pub extern "C" fn alloc(len: u32) -> *mut u8 {
 
 #[unsafe(no_mangle)]
 pub extern "C" fn meta() -> u64 {
-    leak(json!({ "name": "example", "version": "0.1.0", "needs": ["game_{id}.log"] }))
+    leak(
+        json!({ "abi": "1.0", "vendor": "wafl", "name": "example", "version": "0.1.0", "needs": ["game_{id}.log"], "provides": ["example-{id}.txt"] }),
+    )
 }
 
 /// # Safety

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wafl-reporting plugin meta() output, ABI 1.x",
+  "type": "object",
+  "required": ["abi", "vendor", "name", "version", "needs", "provides"],
+  "properties": {
+    "abi": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+    "vendor": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "name": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+([-+][0-9A-Za-z.+-]+)?$" },
+    "needs": { "type": "array", "items": { "$ref": "#/$defs/file" }, "uniqueItems": true },
+    "provides": { "type": "array", "items": { "$ref": "#/$defs/file" }, "uniqueItems": true, "minItems": 1 }
+  },
+  "$defs": {
+    "file": {
+      "type": "string",
+      "pattern": "^([A-Za-z0-9._-]|\\{id\\})+$",
+      "not": { "pattern": "\\.\\." }
+    }
+  }
+}

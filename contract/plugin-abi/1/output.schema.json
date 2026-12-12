@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wafl-reporting plugin run() output, ABI 1.x",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": ["files"],
+      "not": { "required": ["error"] },
+      "properties": {
+        "files": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z0-9._-]+$", "not": { "pattern": "\\.\\." } },
+          "additionalProperties": { "type": "string" }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": ["error"],
+      "not": { "required": ["files"] },
+      "properties": {
+        "error": {
+          "type": "object",
+          "required": ["code"],
+          "properties": { "code": { "type": "integer", "minimum": 1 } },
+          "additionalProperties": false
+        }
+      }
+    }
+  ]
+}
