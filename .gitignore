@@ -1,2 +1,4 @@
 /target
 /out
+/docker/wafl.duckdb
+/docker/plugins/

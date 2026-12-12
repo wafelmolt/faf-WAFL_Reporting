@@ -1,0 +1,16 @@
+# WAFL_OUT = absolute path of the output_dir of wafl-reporting (Parquet); mounted read-only at the same path.
+# Grafana's DuckDB plugin is unsigned and needs a glibc image (not Alpine).
+services:
+  grafana:
+    image: grafana/grafana:latest-ubuntu
+    ports:
+      - "3000:3000"
+    environment:
+      GF_PLUGINS_ALLOW_LOADING_UNSIGNED_PLUGINS: motherduck-duckdb-datasource
+    volumes:
+      - ./plugins/motherduck-duckdb-datasource:/var/lib/grafana/plugins/motherduck-duckdb-datasource:ro
+      - ./wafl.duckdb:/data/wafl.duckdb:ro
+      - ${WAFL_OUT:?set WAFL_OUT to the output_dir}:${WAFL_OUT}:ro
+      - grafana-data:/var/lib/grafana
+volumes:
+  grafana-data:
