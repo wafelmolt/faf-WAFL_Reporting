@@ -1,0 +1,73 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: linux-x86_64
+            exe: wafl-reporting
+          - os: windows-latest
+            target: windows-x86_64
+            exe: wafl-reporting.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        id: v
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=$(grep -m1 '^version' crates/cli/Cargo.toml | cut -d'"' -f2)-SNAPSHOT.$(date -u +%Y%m%d)+${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked -p wafl-reporting
+      - run: cargo build --release --locked -p wafl-parsers --target wasm32-unknown-unknown
+      - name: Package
+        shell: bash
+        run: |
+          d="wafl-reporting-${{ steps.v.outputs.version }}-${{ matrix.target }}"
+          mkdir "$d"
+          cp "target/release/${{ matrix.exe }}" target/wasm32-unknown-unknown/release/wafl_parsers.wasm LICENSE README.md "$d/"
+          if [[ "${{ matrix.os }}" == windows-* ]]; then 7z a "$d.zip" "$d" > /dev/null; else tar czf "$d.tar.gz" "$d"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: wafl-reporting-*.*z*
+
+  release:
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+          else
+            # rolling pre-release of trunk, replaced on each push to main
+            gh release delete snapshot --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes || true
+            gh release create snapshot dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+              --title "Snapshot ${GITHUB_SHA::7}" --notes "Trunk build of ${GITHUB_SHA}. Not validated."
+          fi
