@@ -42,7 +42,9 @@ output_dir = "/home/me/wafl-reporting/out"
 
 ## Parquet layout
 
-`games/<id>.parquet`, `hosts/<host_pc>.parquet`, and `mem_samples|sim_speed|log_events/game_id=<id>/data.parquet`.
+`games/<id>.parquet`, `hosts/<host_pc>.parquet`, and `mem_samples|sim_speed|log_events|audit_<element>/game_id=<id>/data.parquet`.
+
+Audit (`audit-<id>.xml`, schema `urn:wafl:llmcommander:audit:1`, `schemaVersion` 1.x, XSD in faf-WAFL_LLMCommander `tools/audit-1.1.xsd`): one table per element (`audit_armee`, `audit_echantillon`, `audit_pont`, `audit_llm`, `audit_appel`, `audit_levier`, `audit_ordre`, `audit_creux`, `audit_menace`, `audit_decision`, `audit_force` = units per category and army side, `audit_constat`, `audit_mort`, `audit_acu`, `audit_amelioration`, `audit_vu`). Columns are the element attributes in snake_case, types inferred (bool/int/float/text); the parent element's attributes are added as `p_<attr>` (e.g. `audit_force.p_t`, `p_ia`). Query with `union_by_name=true`. The XSD itself is not validated at ingest, only the root and `schemaVersion`.
 
 ```sql
 SELECT game_id, max(addr32_mb) FROM read_parquet('out/mem_samples/*/*.parquet', hive_partitioning=true) GROUP BY 1;
@@ -50,6 +52,6 @@ SELECT game_id, max(addr32_mb) FROM read_parquet('out/mem_samples/*/*.parquet', 
 
 ## Status
 
-Step 1: `fa-mem.log`, `Session time / Game time` lines, `Invalid args to yield` counts, host probe. Next: LLM Commander audit XML (XSD), base-52 `WAFLLLM` lines, units per army, dashboards (Docker + bind-mounted Parquet).
+Done: `fa-mem.log`, `Session time / Game time` lines, `Invalid args to yield` counts, host probe, LLM Commander audit XML. Base-52 `WAFLLLM` lines are already decoded by the audit generator, so they are not re-decoded. Next: dashboards (Docker + bind-mounted Parquet).
 
 License: MIT.

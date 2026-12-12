@@ -57,17 +57,37 @@ pub struct Game {
     pub exclude_reason: Option<String>,
 }
 
+/// One typed value of a generic table row.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum Cell {
+    Null,
+    Bool(bool),
+    Int(i64),
+    Num(f64),
+    Str(String),
+}
+
+/// Generic table (one per audit element); the column set is the union of the rows' attributes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Table {
+    pub name: String,
+    pub columns: Vec<String>,
+    pub rows: Vec<Vec<Cell>>,
+}
+
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Series {
     pub mem: Vec<MemSample>,
     pub speed: Vec<SimSpeed>,
     pub events: Vec<LogEvent>,
+    pub audit: Vec<Table>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     MemLog = 0,
     GameLog = 1,
+    Audit = 2,
 }
 
 // ---- ports ----
@@ -76,6 +96,8 @@ pub enum Kind {
 pub trait LogParser {
     fn parse_memlog(&self, text: &str) -> Result<Vec<MemSample>>;
     fn parse_gamelog(&self, text: &str) -> Result<(Vec<SimSpeed>, Vec<LogEvent>)>;
+    /// LLM Commander audit XML (`audit-<id>.xml`).
+    fn parse_audit(&self, xml: &str) -> Result<Vec<Table>>;
 }
 
 /// Driven port: where game folders come from.
@@ -115,6 +137,9 @@ pub fn ingest_game(
     }
     if let Some(t) = src.read(id, &format!("game_{id}.log"))? {
         (series.speed, series.events) = parser.parse_gamelog(&t)?;
+    }
+    if let Some(t) = src.read(id, &format!("audit-{id}.xml"))? {
+        series.audit = parser.parse_audit(&t)?;
     }
     let meta: Meta = match src.read(id, META)? {
         Some(t) => serde_json::from_str(&t)?,

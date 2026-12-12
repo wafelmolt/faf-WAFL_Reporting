@@ -1,11 +1,11 @@
 use anyhow::Result;
-use arrow_array::{ArrayRef, Float32Array, RecordBatch, StringArray, UInt32Array, UInt64Array};
+use arrow_array::{ArrayRef, BooleanArray, Float32Array, Float64Array, Int64Array, RecordBatch, StringArray, UInt32Array, UInt64Array};
 use arrow_schema::{DataType, Field, Schema};
 use parquet::arrow::ArrowWriter;
 use parquet::basic::{Compression, ZstdLevel};
 use parquet::file::properties::WriterProperties;
 use std::{path::PathBuf, sync::Arc};
-use wafl_core::{Game, Host, Series, SeriesStore};
+use wafl_core::{Cell, Game, Host, Series, SeriesStore, Table};
 
 /// Layout (DuckDB: `read_parquet('out/mem_samples/*/*.parquet', hive_partitioning=true)`):
 /// `games/<id>.parquet`, `hosts/<host_pc>.parquet`, `<series>/game_id=<id>/data.parquet`.
@@ -44,6 +44,31 @@ impl ParquetStore {
     }
 }
 
+/// Column type = narrowest of the non-null cells: bool, int, float, else text.
+fn column(t: &Table, c: usize) -> ArrayRef {
+    let cells = || t.rows.iter().map(move |r| &r[c]);
+    let all = |f: fn(&Cell) -> bool| cells().all(|x| matches!(x, Cell::Null) || f(x)) && cells().any(|x| !matches!(x, Cell::Null));
+    if all(|x| matches!(x, Cell::Bool(_))) {
+        Arc::new(BooleanArray::from_iter(cells().map(|x| if let Cell::Bool(b) = x { Some(*b) } else { None })))
+    } else if all(|x| matches!(x, Cell::Int(_))) {
+        Arc::new(Int64Array::from_iter(cells().map(|x| if let Cell::Int(i) = x { Some(*i) } else { None })))
+    } else if all(|x| matches!(x, Cell::Int(_) | Cell::Num(_))) {
+        Arc::new(Float64Array::from_iter(cells().map(|x| match x {
+            Cell::Int(i) => Some(*i as f64),
+            Cell::Num(f) => Some(*f),
+            _ => None,
+        })))
+    } else {
+        Arc::new(StringArray::from_iter(cells().map(|x| match x {
+            Cell::Null => None,
+            Cell::Bool(b) => Some(b.to_string()),
+            Cell::Int(i) => Some(i.to_string()),
+            Cell::Num(f) => Some(f.to_string()),
+            Cell::Str(s) => Some(s.clone()),
+        })))
+    }
+}
+
 impl SeriesStore for ParquetStore {
     fn write_game(&self, g: &Game, s: &Series) -> Result<()> {
         let id = &g.game_id;
@@ -79,6 +104,10 @@ impl SeriesStore for ParquetStore {
                 ),
             ],
         )?;
+        for t in s.audit.iter().filter(|t| !t.rows.is_empty()) {
+            let cols = t.columns.iter().enumerate().map(|(i, n)| (n.as_str(), column(t, i), true)).collect();
+            self.put(&p(&format!("audit_{}", t.name)), cols)?;
+        }
         self.put(
             &p("log_events"),
             vec![
