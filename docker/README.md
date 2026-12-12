@@ -7,7 +7,7 @@ Only Docker is needed.
 ```sh
 cd docker
 WAFL_OUT=/abs/path/to/output_dir docker compose up -d   # builds db-init, creates the views, starts Grafana
-# open http://localhost:3000, add a DuckDB data source with Path /data/wafl.duckdb
+# open http://localhost:3000: the `WAFL` DuckDB data source (/data/wafl.duckdb) is provisioned by the compose file
 docker compose down
 ```
 
@@ -44,3 +44,6 @@ SELECT game_id, categorie, p_t, nous, ennemis_reels FROM audit_force ORDER BY 1,
 ## Troubleshooting
 - Liquibase fails: tell me the log; fallback is plain versioned SQL run by the DuckDB CLI image.
 - DuckDB file locked: stop Grafana (`docker compose stop grafana`) before re-running `db-init`.
+- `Cannot open file "/data/wafl.duckdb": Permission denied` in Grafana: the plugin opens the file read-write, so `db-init` ends with `chmod 666` and the `db` volume is mounted read-write in Grafana (`?access_mode=read_only` is not accepted by the plugin).
+- `Permission denied` on `/parquet` (SELinux hosts such as Bazzite/Fedora): add `,z` to the bind mounts (`${WAFL_OUT}:/parquet:ro,z`) and make sure your home folder is traversable (`chmod o+x ~`), or keep `output_dir` outside it. Grafana runs as uid 472.
+- Deleting the `grafana-data` volume also deletes the Grafana service accounts: recreate the Viewer token of the MCP server.

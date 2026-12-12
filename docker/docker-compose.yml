@@ -40,7 +40,8 @@ services:
       - >
         rm -f /data/wafl.duckdb &&
         /liquibase/liquibase --url=jdbc:duckdb:/data/wafl.duckdb --driver=org.duckdb.DuckDBDriver
-        --changelog-file=changelog.sql --search-path=/liquibase/changelog update
+        --changelog-file=changelog.sql --search-path=/liquibase/changelog update &&
+        chmod 666 /data/wafl.duckdb
     user: root
     volumes:
       - db:/data
@@ -75,7 +76,7 @@ services:
       - source: grafana-datasource
         target: /etc/grafana/provisioning/datasources/wafl.yaml
     volumes:
-      - db:/data:ro
+      - db:/data # read-write: the DuckDB plugin opens the file read-write (it only holds views, rebuilt by db-init)
       - ${WAFL_OUT:?set WAFL_OUT to the output_dir of wafl-reporting}:/parquet:ro
       - grafana-data:/var/lib/grafana
 configs:
