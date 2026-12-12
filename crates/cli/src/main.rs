@@ -1,8 +1,9 @@
 use anyhow::{Context, Result};
-use wafl_adapters::{Config, FsSource, ParquetStore, SysProbe, WasmParser};
-use wafl_core::{GameSource, HostProbe, SeriesStore, ingest_game};
+use wafl_adapters::{Config, FsSource, LayoutSource, ParquetStore, SysProbe, WasmParser};
+use wafl_core::{GameSource, HostProbe, SeriesStore, ingest_game, ingest_new};
 
-const USAGE: &str = "usage: wafl-reporting ingest [GAME_ID...]   (no id = every game folder)\n       wafl-reporting probe-host [GAME_ID]   (writes hw.json in the game folder, or prints it)\n       wafl-reporting config-path";
+const USAGE: &str = "usage: wafl-reporting ingest [GAME_ID...]   (no id = every game folder)\n       wafl-reporting probe-host [GAME_ID]   (writes hw.json in the game folder, or prints it)\n       wafl-reporting watch   (every interval_s: ingest the finished games missing from the journal; see README)
+       wafl-reporting config-path";
 
 fn main() -> Result<()> {
     let mut a = std::env::args().skip(1);
@@ -47,6 +48,24 @@ fn main() -> Result<()> {
                 let g = ingest_game(&src, &parser, &store as &dyn SeriesStore, id)
                     .with_context(|| format!("game {id}"))?;
                 println!("{id}: {} s of game time", g.duration_game_s);
+            }
+        }
+        "watch" => {
+            let cfg = Config::load()?;
+            let src = LayoutSource {
+                game_logs: cfg.game_log_dir.clone().context("game_log_dir not set")?,
+                memlogs: cfg.memlog_dir.clone(),
+                audits: cfg.audit_dir.clone(),
+                hw_json: cfg.hw_json.clone(),
+            };
+            let store = ParquetStore(cfg.output_dir.clone());
+            let parser = WasmParser::load(&cfg.wasm_path()?)?;
+            loop {
+                match ingest_new(&src, &parser, &store, cfg.settle_s) {
+                    Ok(v) => v.iter().for_each(|g| println!("{}: {} s of game time", g.game_id, g.duration_game_s)),
+                    Err(e) => eprintln!("pass failed: {e:#}"),
+                }
+                std::thread::sleep(std::time::Duration::from_secs(cfg.interval_s));
             }
         }
         _ => eprintln!("{USAGE}"),

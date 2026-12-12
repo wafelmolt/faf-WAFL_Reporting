@@ -1,5 +1,6 @@
 use anyhow::Result;
 use std::path::PathBuf;
+use std::time::SystemTime;
 use wafl_core::GameSource;
 
 pub struct FsSource(pub PathBuf);
@@ -23,5 +24,63 @@ impl GameSource for FsSource {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(e) => Err(e.into()),
         }
+    }
+
+    fn idle_secs(&self, game_id: &str) -> Result<Option<u64>> {
+        idle(std::fs::read_dir(self.0.join(game_id))?.filter_map(|e| Some(e.ok()?.path())))
+    }
+}
+
+/// Seconds since the most recent modification among `paths`.
+pub(crate) fn idle(paths: impl Iterator<Item = PathBuf>) -> Result<Option<u64>> {
+    let newest = paths.filter_map(|p| std::fs::metadata(p).ok()?.modified().ok()).max();
+    Ok(newest.map(|t| SystemTime::now().duration_since(t).map_or(0, |d| d.as_secs())))
+}
+
+/// Raw folders instead of one folder per game: `game_<id>.log`, `fa-mem-<id>.log` and `audit-<id>.xml`
+/// each live in their own (read-only) directory; `hw.json` is one file for the whole machine.
+pub struct LayoutSource {
+    pub game_logs: PathBuf,
+    pub memlogs: Option<PathBuf>,
+    pub audits: Option<PathBuf>,
+    pub hw_json: Option<PathBuf>,
+}
+
+impl LayoutSource {
+    fn path(&self, id: &str, file: &str) -> Option<PathBuf> {
+        match file {
+            wafl_core::MEMLOG => self.memlogs.as_ref().map(|d| d.join(format!("fa-mem-{id}.log"))),
+            wafl_core::HW => self.hw_json.clone(),
+            f if f.starts_with("game_") => Some(self.game_logs.join(f)),
+            f if f.starts_with("audit-") => self.audits.as_ref().map(|d| d.join(f)),
+            _ => None, // meta.json: not available in this layout
+        }
+    }
+}
+
+impl GameSource for LayoutSource {
+    fn game_ids(&self) -> Result<Vec<String>> {
+        let mut v: Vec<String> = std::fs::read_dir(&self.game_logs)?
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter_map(|n| n.strip_prefix("game_")?.strip_suffix(".log").map(str::to_owned))
+            .filter(|i| i.chars().all(|c| c.is_ascii_digit()))
+            .collect();
+        v.sort();
+        Ok(v)
+    }
+
+    fn read(&self, game_id: &str, file: &str) -> Result<Option<String>> {
+        anyhow::ensure!(game_id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'), "bad game id");
+        let Some(p) = self.path(game_id, file) else { return Ok(None) };
+        match std::fs::read(p) {
+            Ok(b) => Ok(Some(String::from_utf8_lossy(&b).into_owned())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// Only the game log counts: the memlog and audit of a finished game may be written after it.
+    fn idle_secs(&self, id: &str) -> Result<Option<u64>> {
+        idle(std::iter::once(self.game_logs.join(format!("game_{id}.log"))))
     }
 }

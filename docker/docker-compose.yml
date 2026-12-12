@@ -3,6 +3,29 @@
 #   docker compose down                                        (down: the volume keeps the Grafana state)
 # db-init (Liquibase) replays docker/db-init/changelog.sql into wafl.duckdb at every start.
 services:
+  # Optional ingester: `docker compose --profile ingest up -d`. Watches read-only bind mounts of the raw
+  # folders and ingests every finished game that has no games/<id>.parquet yet (the journal).
+  ingest:
+    profiles: ["ingest"]
+    build:
+      context: ..
+      dockerfile: docker/ingest/Dockerfile
+    init: true
+    restart: unless-stopped
+    user: "${WAFL_UID:-1000}:${WAFL_GID:-1000}" # owner of the Parquet files written to WAFL_OUT
+    environment:
+      WAFL_GAME_LOG_DIR: /in/games
+      WAFL_MEMLOG_DIR: /in/mem
+      WAFL_AUDIT_DIR: /in/audit
+      WAFL_OUTPUT_DIR: /out
+      WAFL_PLUGINS_DIR: /plugins
+      WAFL_INTERVAL_S: ${WAFL_INTERVAL_S:-60}
+    volumes:
+      - ${WAFL_GAME_LOGS:?folder of game_<id>.log}:/in/games:ro
+      - ${WAFL_MEMLOGS:?folder of fa-mem-<id>.log (scripts/fa-mem.sh)}:/in/mem:ro
+      - ${WAFL_AUDITS:?folder of audit-<id>.xml}:/in/audit:ro
+      - ${WAFL_PLUGINS:-./plugins}:/plugins:ro # optional: a wafl_parsers.wasm here overrides the built-in parsers
+      - ${WAFL_OUT:?set WAFL_OUT to the output folder}:/out
   db-init:
     build: ./db-init
     command: >

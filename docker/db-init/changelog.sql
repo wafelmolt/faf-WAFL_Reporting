@@ -73,3 +73,7 @@ CREATE OR REPLACE VIEW audit_vu AS SELECT * FROM read_parquet('/parquet/audit_vu
 --changeset wafl:view-mem_by_game runAlways:true failOnError:false
 CREATE OR REPLACE VIEW mem_by_game AS SELECT m.*, g.player, g.host_pc, g.exclude_reason IS NOT NULL AS excluded
   FROM mem_samples m JOIN games g ON g.game_id = CAST(m.game_id AS VARCHAR);
+
+--changeset wafl:view-ingest_log runAlways:true failOnError:false
+-- The ingestion journal is the set of complete games (games/<id>.parquet is written last by the ingester).
+CREATE OR REPLACE VIEW ingest_log AS SELECT game_id, duration_game_s FROM games;
