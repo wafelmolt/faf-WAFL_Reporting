@@ -76,7 +76,9 @@ jobs:
           fi
 
   # Ingester image on ghcr.io: built on every PR (not pushed), pushed on main (snapshot) and on tags (version).
+  # Runs only once the binaries (Linux and Windows) built and tested green.
   image:
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: read
