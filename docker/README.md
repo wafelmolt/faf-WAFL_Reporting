@@ -47,6 +47,7 @@ SELECT game_id, categorie, p_t, nous, ennemis_reels FROM audit_force ORDER BY 1,
 ## Troubleshooting
 - Liquibase fails: tell me the log; fallback is plain versioned SQL run by the DuckDB CLI image.
 - DuckDB file locked: stop Grafana (`docker compose stop grafana`) before re-running `db-init`.
+- Views are created when `db-init` starts. Core tables (`games`, `hosts`, `mem_samples`, `sim_speed`, `log_events`) get an empty typed placeholder if no Parquet file exists yet, so dashboards show "No data" instead of errors. A table that had no file at that time only switches to the real data after `docker compose up -d --force-recreate db-init grafana` (new games of an already-populated table are picked up without restart, the glob is evaluated per query).
 - `Cannot open file "/data/wafl.duckdb": Permission denied` in Grafana: the plugin opens the file read-write, so `db-init` ends with `chmod 666` and the `db` volume is mounted read-write in Grafana (`?access_mode=read_only` is not accepted by the plugin).
 - `Permission denied` on `/parquet` (SELinux hosts such as Bazzite/Fedora): add `,z` to the bind mounts (`${WAFL_OUT}:/parquet:ro,z`) and make sure your home folder is traversable (`chmod o+x ~`), or keep `output_dir` outside it. Grafana runs as uid 472.
 - Deleting the `grafana-data` volume also deletes the Grafana service accounts: recreate the Viewer token of the MCP server.
