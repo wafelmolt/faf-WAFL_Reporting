@@ -1,7 +1,7 @@
 # Nothing to install on the host except Docker.
 #   WAFL_OUT=/abs/path/to/output_dir docker compose up -d      (up: db-init runs, then Grafana)
 #   docker compose down                                        (down: the volume keeps the Grafana state)
-# db-init (Liquibase) replays docker/db-init/changelog.sql into wafl.duckdb at every start.
+# db-init (Liquibase) replays docker/db-init/changelog.sql (copied into its image) into wafl.duckdb at every start.
 services:
   # Optional ingester: `docker compose --profile ingest up -d`. Watches read-only bind mounts of the raw
   # folders and ingests every finished game that has no games/<id>.parquet yet (the journal).
@@ -35,10 +35,9 @@ services:
     build: ./db-init
     command: >
       --url=jdbc:duckdb:/data/wafl.duckdb --driver=org.duckdb.DuckDBDriver
-      --changelog-file=changelog.sql --search-path=/changelog update
+      --changelog-file=changelog.sql --search-path=/liquibase/changelog update
     user: root
     volumes:
-      - ./db-init:/changelog:ro
       - db:/data
       - ${WAFL_OUT:?set WAFL_OUT to the output_dir of wafl-reporting}:/parquet:ro
   # Optional MCP server for Grafana (read-only), for an MCP client running on this machine:
