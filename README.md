@@ -55,3 +55,7 @@ SELECT game_id, max(addr32_mb) FROM read_parquet('out/mem_samples/*/*.parquet', 
 Done: `fa-mem.log`, `Session time / Game time` lines, `Invalid args to yield` counts, host probe, LLM Commander audit XML. Base-52 `WAFLLLM` lines are already decoded by the audit generator, so they are not re-decoded. Next: dashboards (Docker + bind-mounted Parquet).
 
 License: MIT.
+
+## Scripts
+
+`scripts/fa-mem.sh` (Linux, gawk): once a minute memory sampling of `ForgedAlliance.exe`, one log per game session, `~/fa-mem/fa-mem-<game id>.log` (`FA_MEM_DIR` to change), so `fa-mem.log` can be matched to a game. Supersedes `tools/memory/fa-mem.sh` of faf-WAFL_Perf.
