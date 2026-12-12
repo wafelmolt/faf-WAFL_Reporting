@@ -7,6 +7,8 @@ services:
   # folders and ingests every finished game that has no games/<id>.parquet yet (the journal).
   ingest:
     profiles: ["ingest"]
+    # published by CI (snapshot on main, X.Y.Z + latest on tags); `up --build` builds it from source instead
+    image: ghcr.io/wafelmolt/faf-wafl_reporting-ingest:${WAFL_INGEST_TAG:-snapshot}
     build:
       context: ..
       dockerfile: docker/ingest/Dockerfile
