@@ -12,7 +12,7 @@ docker compose down
 ```
 
 - `db-init` is Liquibase with the DuckDB JDBC driver (1.5.6.0, same DuckDB as the plugin v0.4.6). It runs `db-init/changelog.sql` (copied into the image: `docker compose build db-init` after editing it) at every start (`runAlways`): one view per Parquet table plus `mem_by_game` (joins `games`: player, host, exclusion). Views over a table with no file yet fail and are skipped (`failOnError:false`) until a game with that data is ingested.
-- Schema changes = a new changeset in `db-init/changelog.sql`.
+- Schema changes = a new changeset in `db-init/changelog.sql`. `wafl.duckdb` only holds views, so `db-init` deletes and rebuilds it at every start (Liquibase on DuckDB cannot find its own `DATABASECHANGELOG` table again on a second run: checked locally with Liquibase 5.0.5 and `duckdb_jdbc` 1.5.6.0, including with `--default-schema-name`/`--liquibase-schema-name`). Grafana keeps the deleted file open until restarted, so to refresh a running stack use `docker compose up -d --force-recreate db-init grafana` (no full `down` needed; `down` then `up` also works). If you ever need tables that are not recomputable (materialised caches, reference tables), stop deleting the file and switch to versioned SQL migrations with a persistent `schema_migrations` table (option B discussed in the PR #29 thread).
 - Grafana downloads the unsigned plugin itself (`GF_INSTALL_PLUGINS`).
 
 ## Optional ingester
@@ -42,5 +42,5 @@ SELECT game_id, categorie, p_t, nous, ennemis_reels FROM audit_force ORDER BY 1,
 ```
 
 ## Troubleshooting
-- Liquibase fails creating `DATABASECHANGELOG`/lock table: tell me the log; fallback is plain versioned SQL run by the DuckDB CLI image.
+- Liquibase fails: tell me the log; fallback is plain versioned SQL run by the DuckDB CLI image.
 - DuckDB file locked: stop Grafana (`docker compose stop grafana`) before re-running `db-init`.
