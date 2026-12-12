@@ -127,29 +127,64 @@ pub trait HostProbe {
 pub const MEMLOG: &str = "fa-mem.log";
 pub const HW: &str = "hw.json";
 pub const META: &str = "meta.json";
+pub const BRIDGE: &str = "bridge.log";
+
+/// Raw documents of a game by file name (`game_<id>.log`, `fa-mem.log`, `bridge.log`, `audit-<id>.xml`...).
+pub type Files = std::collections::BTreeMap<String, String>;
+
+/// Driven port: processing step between reading the raw files and parsing them (adapter: WASM plugin).
+/// A middleware reads the files it `needs` and adds or replaces documents (e.g. generates `audit-<id>.xml`
+/// from the game log and the bridge log); documents it returns win over the ones from the source.
+pub trait Middleware {
+    fn name(&self) -> &str;
+    /// File names it reads; `{id}` stands for the game id.
+    fn needs(&self) -> Vec<String>;
+    fn process(&self, game_id: &str, files: &mut Files) -> Result<()>;
+}
 
 /// Ingests one game folder. `game_*.log` is looked up as `game_<id>.log`.
 pub fn ingest_game(
     src: &dyn GameSource,
     parser: &dyn LogParser,
     store: &dyn SeriesStore,
+    middlewares: &[Box<dyn Middleware>],
     id: &str,
 ) -> Result<Game> {
+    let mut files = Files::new();
+    for m in middlewares {
+        for n in m.needs() {
+            let n = n.replace("{id}", id);
+            if !files.contains_key(&n) {
+                if let Some(t) = src.read(id, &n)? {
+                    files.insert(n, t);
+                }
+            }
+        }
+        m.process(id, &mut files)
+            .map_err(|e| anyhow::anyhow!("plugin {}: {e:#}", m.name()))?;
+    }
+    // a document produced by a middleware wins; otherwise it comes from the source
+    let mut get = |n: &str| -> Result<Option<String>> {
+        match files.remove(n) {
+            Some(t) => Ok(Some(t)),
+            None => src.read(id, n),
+        }
+    };
     let mut series = Series::default();
-    if let Some(t) = src.read(id, MEMLOG)? {
+    if let Some(t) = get(MEMLOG)? {
         series.mem = parser.parse_memlog(&t)?;
     }
-    if let Some(t) = src.read(id, &format!("game_{id}.log"))? {
+    if let Some(t) = get(&format!("game_{id}.log"))? {
         (series.speed, series.events) = parser.parse_gamelog(&t)?;
     }
-    if let Some(t) = src.read(id, &format!("audit-{id}.xml"))? {
+    if let Some(t) = get(&format!("audit-{id}.xml"))? {
         series.audit = parser.parse_audit(&t)?;
     }
-    let meta: Meta = match src.read(id, META)? {
+    let meta: Meta = match get(META)? {
         Some(t) => serde_json::from_str(&t)?,
         None => Meta::default(),
     };
-    let host: Option<Host> = match src.read(id, HW)? {
+    let host: Option<Host> = match get(HW)? {
         Some(t) => Some(serde_json::from_str(&t)?),
         None => None,
     };
@@ -178,6 +213,7 @@ pub fn ingest_new(
     src: &dyn GameSource,
     parser: &dyn LogParser,
     store: &dyn SeriesStore,
+    middlewares: &[Box<dyn Middleware>],
     settle_s: u64,
 ) -> Result<Vec<Game>> {
     let mut done = Vec::new();
@@ -185,10 +221,83 @@ pub fn ingest_new(
         if store.has_game(&id)? || src.idle_secs(&id)?.is_none_or(|s| s < settle_s) {
             continue;
         }
-        match ingest_game(src, parser, store, &id) {
+        match ingest_game(src, parser, store, middlewares, &id) {
             Ok(g) => done.push(g),
             Err(e) => eprintln!("game {id}: {e:#}"),
         }
     }
     Ok(done)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    struct Src;
+    impl GameSource for Src {
+        fn game_ids(&self) -> Result<Vec<String>> {
+            Ok(vec!["1".into()])
+        }
+        fn read(&self, _: &str, file: &str) -> Result<Option<String>> {
+            Ok((file == "audit-1.xml")
+                .then(|| "from-source".to_string())
+                .or((file == "x.log").then(|| "abc".to_string())))
+        }
+        fn idle_secs(&self, _: &str) -> Result<Option<u64>> {
+            Ok(Some(0))
+        }
+    }
+
+    struct P(RefCell<Vec<String>>);
+    impl LogParser for P {
+        fn parse_memlog(&self, _: &str) -> Result<Vec<MemSample>> {
+            Ok(vec![])
+        }
+        fn parse_gamelog(&self, _: &str) -> Result<(Vec<SimSpeed>, Vec<LogEvent>)> {
+            Ok((vec![], vec![]))
+        }
+        fn parse_audit(&self, xml: &str) -> Result<Vec<Table>> {
+            self.0.borrow_mut().push(xml.to_string());
+            Ok(vec![])
+        }
+    }
+
+    struct Store;
+    impl SeriesStore for Store {
+        fn write_game(&self, _: &Game, _: &Series) -> Result<()> {
+            Ok(())
+        }
+        fn write_host(&self, _: &Host) -> Result<()> {
+            Ok(())
+        }
+        fn has_game(&self, _: &str) -> Result<bool> {
+            Ok(false)
+        }
+    }
+
+    struct Gen;
+    impl Middleware for Gen {
+        fn name(&self) -> &str {
+            "gen"
+        }
+        fn needs(&self) -> Vec<String> {
+            vec!["x.log".into()]
+        }
+        fn process(&self, id: &str, f: &mut Files) -> Result<()> {
+            let n = f["x.log"].len();
+            f.insert(format!("audit-{id}.xml"), format!("generated {n}"));
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn middleware_output_wins_over_source() {
+        let p = P(RefCell::new(vec![]));
+        ingest_game(&Src, &p, &Store, &[Box::new(Gen)], "1").unwrap();
+        assert_eq!(*p.0.borrow(), ["generated 3"]);
+        let p = P(RefCell::new(vec![]));
+        ingest_game(&Src, &p, &Store, &[], "1").unwrap();
+        assert_eq!(*p.0.borrow(), ["from-source"]);
+    }
 }

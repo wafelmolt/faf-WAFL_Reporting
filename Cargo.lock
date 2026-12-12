@@ -1217,6 +1217,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "wafl-plugin-example"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "wafl-reporting"
 version = "0.1.0"
 dependencies = [

@@ -20,7 +20,9 @@ impl WasmParser {
     fn call(&self, kind: Kind, text: &str) -> Result<String> {
         let mut store = Store::new(&self.engine, ());
         let inst = Instance::new(&mut store, &self.module, &[])?;
-        let mem = inst.get_memory(&mut store, "memory").context("no memory export")?;
+        let mem = inst
+            .get_memory(&mut store, "memory")
+            .context("no memory export")?;
         let alloc = inst.get_typed_func::<u32, u32>(&mut store, "alloc")?;
         let parse = inst.get_typed_func::<(u32, u32, u32), u64>(&mut store, "parse")?;
         let len = u32::try_from(text.len()).context("input over 4 GiB")?;

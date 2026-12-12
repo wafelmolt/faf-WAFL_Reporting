@@ -16,16 +16,29 @@ pub fn parse_memlog(text: &str) -> Vec<MemSample> {
     let (mut first, mut last, mut day) = (None, 0u32, 0u32);
     for l in text.lines() {
         let mut w = l.split_whitespace();
-        let (Some(t), Some(r), Some(a)) = (w.next().and_then(hms), w.next(), w.next()) else { continue };
-        let num = |x: &str, k: &str| x.strip_prefix(k)?.trim_end_matches("Mo").parse::<u32>().ok();
-        let (Some(rss), Some(addr)) = (num(r, "rss="), num(a, "adresses32=")) else { continue };
+        let (Some(t), Some(r), Some(a)) = (w.next().and_then(hms), w.next(), w.next()) else {
+            continue;
+        };
+        let num = |x: &str, k: &str| {
+            x.strip_prefix(k)?
+                .trim_end_matches("Mo")
+                .parse::<u32>()
+                .ok()
+        };
+        let (Some(rss), Some(addr)) = (num(r, "rss="), num(a, "adresses32=")) else {
+            continue;
+        };
         if t < last {
             day += 86400;
         }
         last = t;
         let t = t + day;
         let f = *first.get_or_insert(t);
-        out.push(MemSample { t_s: t - f, rss_mb: rss, addr32_mb: addr });
+        out.push(MemSample {
+            t_s: t - f,
+            rss_mb: rss,
+            addr32_mb: addr,
+        });
     }
     out
 }
@@ -44,7 +57,11 @@ pub fn parse_gamelog(text: &str) -> (Vec<SimSpeed>, Vec<LogEvent>) {
             let heap = it.nth(1).and_then(|h| h.trim_end_matches('M').parse().ok());
             if let (Some(a), Some(b)) = (sess, game) {
                 game_s = b;
-                speed.push(SimSpeed { t_session_s: a, t_game_s: b, heap_mb: heap.unwrap_or(0.0) });
+                speed.push(SimSpeed {
+                    t_session_s: a,
+                    t_game_s: b,
+                    heap_mb: heap.unwrap_or(0.0),
+                });
             }
         } else if l.contains("Invalid args to yield") {
             *ev.entry((game_s / 60, "invalid_yield")).or_default() += 1;
@@ -52,7 +69,11 @@ pub fn parse_gamelog(text: &str) -> (Vec<SimSpeed>, Vec<LogEvent>) {
     }
     let events = ev
         .into_iter()
-        .map(|((m, c), n)| LogEvent { game_minute: m, category: c.into(), count: n })
+        .map(|((m, c), n)| LogEvent {
+            game_minute: m,
+            category: c.into(),
+            count: n,
+        })
         .collect();
     (speed, events)
 }
@@ -60,8 +81,23 @@ pub fn parse_gamelog(text: &str) -> (Vec<SimSpeed>, Vec<LogEvent>) {
 /// Elements of the audit that become a table `<name>` (attributes + `text` for elements with text).
 /// Each row also gets the attributes of its parent element as `p_<attr>` (e.g. `force` -> its `decision`).
 const AUDIT_TABLES: &[&str] = &[
-    "armee", "performance", "echantillon", "pont", "llm", "appel", "levier", "ordre", "creux", "menace",
-    "decision", "force", "constat", "vu", "mort", "acu", "amelioration",
+    "armee",
+    "performance",
+    "echantillon",
+    "pont",
+    "llm",
+    "appel",
+    "levier",
+    "ordre",
+    "creux",
+    "menace",
+    "decision",
+    "force",
+    "constat",
+    "vu",
+    "mort",
+    "acu",
+    "amelioration",
 ];
 
 fn snake(s: &str) -> String {
@@ -82,7 +118,11 @@ fn cell(v: &str) -> Cell {
         "true" => Cell::Bool(true),
         "false" => Cell::Bool(false),
         "" => Cell::Null,
-        _ => v.parse().map(Cell::Int).or_else(|_| v.parse().map(Cell::Num)).unwrap_or_else(|_| Cell::Str(v.to_string())),
+        _ => v
+            .parse()
+            .map(Cell::Int)
+            .or_else(|_| v.parse().map(Cell::Num))
+            .unwrap_or_else(|_| Cell::Str(v.to_string())),
     }
 }
 
@@ -90,18 +130,28 @@ fn cell(v: &str) -> Cell {
 pub fn parse_audit(xml: &str) -> Result<Vec<Table>, String> {
     let doc = roxmltree::Document::parse(xml).map_err(|e| e.to_string())?;
     let root = doc.root_element();
-    if root.tag_name().name() != "audit" || !root.attribute("schemaVersion").is_some_and(|v| v.starts_with("1.")) {
+    if root.tag_name().name() != "audit"
+        || !root
+            .attribute("schemaVersion")
+            .is_some_and(|v| v.starts_with("1."))
+    {
         return Err("not an audit schemaVersion 1.x".into());
     }
     let mut maps: BTreeMap<&str, Vec<BTreeMap<String, Cell>>> = BTreeMap::new();
     for n in root.descendants().filter(|n| n.is_element()) {
         let name = n.tag_name().name();
-        let Some(&name) = AUDIT_TABLES.iter().find(|t| **t == name) else { continue };
+        let Some(&name) = AUDIT_TABLES.iter().find(|t| **t == name) else {
+            continue;
+        };
         let mut row = BTreeMap::new();
         for a in n.attributes() {
             row.insert(snake(a.name()), cell(a.value()));
         }
-        let text: String = n.children().filter(|c| c.is_text()).filter_map(|c| c.text()).collect();
+        let text: String = n
+            .children()
+            .filter(|c| c.is_text())
+            .filter_map(|c| c.text())
+            .collect();
         if !text.trim().is_empty() {
             row.insert("text".into(), Cell::Str(text.trim().to_string()));
         }
@@ -115,9 +165,26 @@ pub fn parse_audit(xml: &str) -> Result<Vec<Table>, String> {
     Ok(maps
         .into_iter()
         .map(|(name, rows)| {
-            let columns: Vec<String> = rows.iter().flat_map(|r| r.keys().cloned()).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
-            let rows = rows.iter().map(|r| columns.iter().map(|c| r.get(c).cloned().unwrap_or(Cell::Null)).collect()).collect();
-            Table { name: name.into(), columns, rows }
+            let columns: Vec<String> = rows
+                .iter()
+                .flat_map(|r| r.keys().cloned())
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect();
+            let rows = rows
+                .iter()
+                .map(|r| {
+                    columns
+                        .iter()
+                        .map(|c| r.get(c).cloned().unwrap_or(Cell::Null))
+                        .collect()
+                })
+                .collect();
+            Table {
+                name: name.into(),
+                columns,
+                rows,
+            }
         })
         .collect())
 }
@@ -154,7 +221,9 @@ mod tests {
 
     #[test]
     fn memlog() {
-        let s = parse_memlog("23:59:30 rss=1Mo adresses32=2Mo\n00:00:30 rss=3Mo adresses32=4Mo\njunk\n");
+        let s = parse_memlog(
+            "23:59:30 rss=1Mo adresses32=2Mo\n00:00:30 rss=3Mo adresses32=4Mo\njunk\n",
+        );
         assert_eq!(s.iter().map(|m| m.t_s).collect::<Vec<_>>(), [0, 60]);
         assert_eq!(s[1].addr32_mb, 4);
     }
@@ -169,7 +238,10 @@ mod tests {
         let f = t.iter().find(|t| t.name == "force").unwrap();
         assert_eq!(f.columns, ["categorie", "nous", "p_t", "p_valeur"]);
         assert_eq!(f.rows[0][1], Cell::Int(2));
-        assert_eq!(t.iter().find(|t| t.name == "echantillon").unwrap().rows[0][3], Cell::Num(0.97));
+        assert_eq!(
+            t.iter().find(|t| t.name == "echantillon").unwrap().rows[0][3],
+            Cell::Num(0.97)
+        );
         assert!(parse_audit("<audit schemaVersion=\"2.0\"/>").is_err());
     }
 
@@ -180,7 +252,10 @@ mod tests {
              warning: Invalid args to yield(); expected tick count\n\
              warning: Invalid args to yield(); expected tick count\n",
         );
-        assert_eq!((s[0].t_session_s, s[0].t_game_s, s[0].heap_mb), (512, 102, 768.0));
+        assert_eq!(
+            (s[0].t_session_s, s[0].t_game_s, s[0].heap_mb),
+            (512, 102, 768.0)
+        );
         assert_eq!((e[0].game_minute, e[0].count), (1, 2));
     }
 }
