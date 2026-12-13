@@ -44,8 +44,7 @@ impl ParquetStore {
         let props = WriterProperties::builder()
             .set_compression(Compression::ZSTD(ZstdLevel::default()))
             .build();
-        let mut w =
-            ArrowWriter::try_new(
+        let mut w = ArrowWriter::try_new(
             std::fs::File::create(&path).with_context(|| format!("write {}", path.display()))?,
             batch.schema(),
             Some(props),
@@ -168,7 +167,11 @@ impl SeriesStore for ParquetStore {
                     opt([g.exclude_reason.as_deref()].into_iter()),
                     true,
                 ),
-                ("group_label", opt([g.group_label.as_deref()].into_iter()), true),
+                (
+                    "group_label",
+                    opt([g.group_label.as_deref()].into_iter()),
+                    true,
+                ),
             ],
         )
     }
