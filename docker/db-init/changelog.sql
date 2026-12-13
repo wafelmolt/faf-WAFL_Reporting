@@ -123,12 +123,13 @@ CREATE OR REPLACE VIEW mem_trend_fit_by_game AS
 
 --changeset wafl:view-mem_trend_fit_by_group runAlways:true failOnError:false
 -- Per cohort (meta.json group_label): log fit, plus the linear slope (MB/min) over game minutes >= 10
--- (the former wafl_regression.py figure) and the maximum.
+-- (the former wafl_regression.py figure) and the maximum. FILTER does not stop the argument of ln() from being
+-- evaluated on game_min <= 0 (loading phase), hence the CASE.
 CREATE OR REPLACE VIEW mem_trend_fit_by_group AS
   SELECT group_label, count(DISTINCT game_id) AS games,
-         regr_intercept(addr32_mb, ln(game_min)) FILTER (WHERE game_min >= 1) AS a,
-         regr_slope(addr32_mb, ln(game_min)) FILTER (WHERE game_min >= 1) AS b,
-         regr_r2(addr32_mb, ln(game_min)) FILTER (WHERE game_min >= 1) AS r2,
+         regr_intercept(addr32_mb, ln(CASE WHEN game_min >= 1 THEN game_min END)) FILTER (WHERE game_min >= 1) AS a,
+         regr_slope(addr32_mb, ln(CASE WHEN game_min >= 1 THEN game_min END)) FILTER (WHERE game_min >= 1) AS b,
+         regr_r2(addr32_mb, ln(CASE WHEN game_min >= 1 THEN game_min END)) FILTER (WHERE game_min >= 1) AS r2,
          regr_slope(addr32_mb, game_min) FILTER (WHERE game_min >= 10) AS slope_mb_per_min,
          max(addr32_mb) AS max_addr32_mb
   FROM mem_game_time WHERE NOT excluded GROUP BY group_label;

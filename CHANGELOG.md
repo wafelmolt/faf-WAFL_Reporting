@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Fix `mem_trend_fit_by_group`: `ln()` of loading-phase game minutes (<= 0) raised "cannot take logarithm of a negative number" (the FILTER clause does not prevent evaluation).
 - View `mem_report_by_game` + dashboard table: per-game linear slope, last-10-min slope, log fit R² and projections at 45/90/120 min, minutes to 3800 MB (port of `memlog_regression.py` / `wafl_regression.py` tables, on game minutes).
 - `triage` subcommand and `wafl-triage` crate: port of `wafl_tri.py` + `wafl_decode.py` (base 52, LZ, state packets). Byte-identical to the Python reports on 10 real games (header line aside).
 - `group_label` in `meta.json` and `games`; view `mem_trend_fit_by_group` (log fit, linear slope from minute 10, max per cohort) and dashboard table.
