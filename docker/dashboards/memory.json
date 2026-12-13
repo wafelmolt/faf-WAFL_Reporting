@@ -64,7 +64,7 @@
             "type": "motherduck-duckdb-datasource",
             "uid": "wafl-duckdb"
           },
-          "rawSql": "SELECT g.game_id, g.player, g.host_pc, round(g.duration_game_s/60.0,1) AS duration_min, max(m.addr32_mb) AS max_addr32_mb, max(m.rss_mb) AS max_rss_mb, g.exclude_reason FROM games g LEFT JOIN mem_samples m ON g.game_id = CAST(m.game_id AS VARCHAR) GROUP BY ALL ORDER BY g.game_id DESC",
+          "rawSql": "SELECT g.game_id, g.player, g.host_pc, round(g.duration_game_s/60.0,1) AS duration_min, CAST(coalesce(max(m.addr32_mb),0) AS BIGINT) AS max_addr32_mb, CAST(coalesce(max(m.rss_mb),0) AS BIGINT) AS max_rss_mb, g.exclude_reason FROM games g LEFT JOIN mem_samples m ON g.game_id = CAST(m.game_id AS VARCHAR) GROUP BY ALL ORDER BY g.game_id DESC",
           "format": 1,
           "editorMode": "code"
         }
@@ -96,18 +96,30 @@
             "type": "motherduck-duckdb-datasource",
             "uid": "wafl-duckdb"
           },
-          "rawSql": "SELECT g.game_id AS game, max(m.addr32_mb) AS max_addr32_mb FROM games g JOIN mem_samples m ON g.game_id = CAST(m.game_id AS VARCHAR) WHERE g.exclude_reason IS NULL GROUP BY g.game_id ORDER BY g.game_id",
+          "rawSql": "SELECT CAST(g.game_id AS VARCHAR) AS game, CAST(max(m.addr32_mb) AS BIGINT) AS max_addr32_mb FROM games g JOIN mem_samples m ON g.game_id = CAST(m.game_id AS VARCHAR) WHERE g.exclude_reason IS NULL GROUP BY g.game_id ORDER BY g.game_id",
           "format": 1,
           "editorMode": "code"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "decmbytes",
           "max": 4096,
           "custom": {}
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "max_addr32_mb"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decmbytes"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "xField": "game",
@@ -136,7 +148,7 @@
             "type": "motherduck-duckdb-datasource",
             "uid": "wafl-duckdb"
           },
-          "rawSql": "SELECT game_id AS game, CAST(t_s/60.0 AS DOUBLE) AS minute, addr32_mb FROM mem_by_game WHERE NOT excluded AND game_id IN (${game:sqlstring}) ORDER BY game_id, t_s",
+          "rawSql": "SELECT CAST(game_id AS VARCHAR) AS game, CAST(t_s/60.0 AS DOUBLE) AS minute, addr32_mb FROM mem_by_game WHERE NOT excluded AND game_id IN (${game:sqlstring}) ORDER BY game_id, t_s",
           "format": 1,
           "editorMode": "code"
         }
@@ -152,18 +164,36 @@
               "asLabels": false
             }
           }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "decmbytes",
           "custom": {
-            "axisLabel": "MB",
             "lineWidth": 1,
             "showPoints": "never"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*_mb$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decmbytes"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "xField": "minute",
@@ -198,7 +228,7 @@
             "type": "motherduck-duckdb-datasource",
             "uid": "wafl-duckdb"
           },
-          "rawSql": "SELECT game_id AS game, CAST(t_s/60.0 AS DOUBLE) AS minute, rss_mb FROM mem_by_game WHERE NOT excluded AND game_id IN (${game:sqlstring}) ORDER BY game_id, t_s",
+          "rawSql": "SELECT CAST(game_id AS VARCHAR) AS game, CAST(t_s/60.0 AS DOUBLE) AS minute, rss_mb FROM mem_by_game WHERE NOT excluded AND game_id IN (${game:sqlstring}) ORDER BY game_id, t_s",
           "format": 1,
           "editorMode": "code"
         }
@@ -214,18 +244,36 @@
               "asLabels": false
             }
           }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "decmbytes",
           "custom": {
-            "axisLabel": "MB",
             "lineWidth": 1,
             "showPoints": "never"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*_mb$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decmbytes"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "xField": "minute",
@@ -260,7 +308,7 @@
             "type": "motherduck-duckdb-datasource",
             "uid": "wafl-duckdb"
           },
-          "rawSql": "SELECT game_id AS game, CAST(t_game_s/60.0 AS DOUBLE) AS minute, CAST((t_game_s - lag(t_game_s) OVER w) AS DOUBLE) / NULLIF(t_session_s - lag(t_session_s) OVER w, 0) AS speed FROM sim_speed WHERE game_id IN (${game:sqlstring}) WINDOW w AS (PARTITION BY game_id ORDER BY t_session_s) ORDER BY game_id, t_session_s",
+          "rawSql": "SELECT CAST(game_id AS VARCHAR) AS game, CAST(t_game_s/60.0 AS DOUBLE) AS minute, CAST((t_game_s - lag(t_game_s) OVER w) AS DOUBLE) / NULLIF(t_session_s - lag(t_session_s) OVER w, 0) AS speed FROM sim_speed WHERE game_id IN (${game:sqlstring}) WINDOW w AS (PARTITION BY game_id ORDER BY t_session_s) ORDER BY game_id, t_session_s",
           "format": 1,
           "editorMode": "code"
         }
@@ -276,13 +324,18 @@
               "asLabels": false
             }
           }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
           "custom": {
-            "axisLabel": "speed",
             "lineWidth": 1,
             "showPoints": "never"
           }
@@ -322,7 +375,7 @@
             "type": "motherduck-duckdb-datasource",
             "uid": "wafl-duckdb"
           },
-          "rawSql": "SELECT game_id AS game, CAST(t_game_s/60.0 AS DOUBLE) AS minute, heap_mb FROM sim_speed WHERE game_id IN (${game:sqlstring}) ORDER BY game_id, t_game_s",
+          "rawSql": "SELECT CAST(game_id AS VARCHAR) AS game, CAST(t_game_s/60.0 AS DOUBLE) AS minute, heap_mb FROM sim_speed WHERE game_id IN (${game:sqlstring}) ORDER BY game_id, t_game_s",
           "format": 1,
           "editorMode": "code"
         }
@@ -338,18 +391,36 @@
               "asLabels": false
             }
           }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "decmbytes",
           "custom": {
-            "axisLabel": "MB",
             "lineWidth": 1,
             "showPoints": "never"
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*_mb$"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decmbytes"
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "xField": "minute",
