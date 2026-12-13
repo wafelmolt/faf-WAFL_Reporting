@@ -75,6 +75,16 @@
           "text": "",
           "value": ""
         }
+      },
+      {
+        "name": "log_text",
+        "label": "Game log text contains",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
       }
     ]
   },
@@ -845,7 +855,40 @@
             "type": "motherduck-duckdb-datasource",
             "uid": "wafl-duckdb"
           },
-          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, line, game_s, kind, raw\nFROM llmc_log WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND kind IN (${llmc_kind:sqlstring})\n  AND raw ILIKE '%' || '${llmc_text:sqlstring}' || '%'\nORDER BY game_id, line LIMIT 2000",
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, line, game_s, kind, raw\nFROM llmc_log WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND kind IN (${llmc_kind:sqlstring})\n  AND raw ILIKE '%' || ${llmc_text:sqlstring} || '%'\nORDER BY game_id, line LIMIT 2000",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 19,
+      "type": "table",
+      "title": "Game log search (log_lines)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "description": "Whole game log of the selected games, lines containing the text (case-insensitive). Folded floods show their count in repeat. Capped at 2000 rows.",
+      "gridPos": {
+        "x": 0,
+        "y": 107,
+        "w": 24,
+        "h": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT game_id AS game, line, game_s, level, \"repeat\" AS repeat, text\nFROM log_lines WHERE game_id IN (${game:sqlstring}) AND text ILIKE '%' || ${log_text:sqlstring} || '%'\nORDER BY game_id, line LIMIT 2000",
           "format": 1,
           "editorMode": "code"
         }

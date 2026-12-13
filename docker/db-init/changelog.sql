@@ -82,6 +82,16 @@ CREATE OR REPLACE VIEW lua_errors AS SELECT CAST(game_minute AS BIGINT) AS game_
   CAST(signature AS VARCHAR) AS signature, CAST(count AS BIGINT) AS count, CAST(game_id AS VARCHAR) AS game_id
 FROM read_parquet('/parquet/lua_errors/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-log_lines runAlways:true
+CREATE OR REPLACE VIEW log_lines AS SELECT CAST(NULL AS VARCHAR) AS source, CAST(NULL AS BIGINT) AS line, CAST(NULL AS BIGINT) AS game_s, CAST(NULL AS VARCHAR) AS level, CAST(NULL AS BIGINT) AS repeat, CAST(NULL AS VARCHAR) AS text, CAST(NULL AS VARCHAR) AS game_id WHERE false;
+
+--changeset wafl:view-log_lines runAlways:true failOnError:false
+-- The whole game log for text search (always filter by game_id and use LIMIT). Consecutive lines equal after number/address
+-- normalisation are folded into one row (`repeat`), text cut at 500 chars, 150000 rows per game at most.
+CREATE OR REPLACE VIEW log_lines AS SELECT CAST(source AS VARCHAR) AS source, CAST(line AS BIGINT) AS line, CAST(game_s AS BIGINT) AS game_s,
+  CAST(level AS VARCHAR) AS level, CAST("repeat" AS BIGINT) AS repeat, CAST(text AS VARCHAR) AS text, CAST(game_id AS VARCHAR) AS game_id
+FROM read_parquet('/parquet/log_lines/*/*.parquet', hive_partitioning=true, union_by_name=true);
+
 --changeset wafl:view-audit_acu runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_acu AS SELECT * FROM read_parquet('/parquet/audit_acu/*/*.parquet', hive_partitioning=true, union_by_name=true);
 

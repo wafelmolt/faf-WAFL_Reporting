@@ -367,6 +367,73 @@ pub fn parse_llmc_log(text: &str) -> Table {
     }
 }
 
+/// Longest stored line (chars); the rest is cut.
+const MAX_LINE: usize = 500;
+/// At most this many rows per game in `log_lines`; a last row tells how many lines were left out.
+const MAX_LOG_ROWS: usize = 150_000;
+
+/// The whole log as table `log_lines` (columns: source, line = 1-based number of the first line, game_s = game time
+/// of the previous `Session time` line, level = word before the first `: `, repeat = consecutive lines equal after
+/// `normalise` folded into this row, text cut at 500 chars) for text search. Floods are folded and the table is
+/// capped, so a 127 MB log stays small.
+pub fn parse_log_lines(text: &str, source: &str) -> Table {
+    let mut game_s = 0u32;
+    let mut rows: Vec<Vec<Cell>> = Vec::new();
+    let mut key = String::new();
+    let mut dropped = 0u64;
+    for (n, l) in text.lines().enumerate() {
+        if let Some(g) = l
+            .strip_prefix("debug: Session time: ")
+            .and_then(|r| r.split_whitespace().nth(3))
+            .and_then(hms)
+        {
+            game_s = g;
+        }
+        let k = normalise(l);
+        if !rows.is_empty() && k == key {
+            if let Some(Cell::Int(r)) = rows.last_mut().and_then(|r| r.get_mut(4)) {
+                *r += 1;
+            }
+            continue;
+        }
+        if rows.len() >= MAX_LOG_ROWS {
+            dropped += 1;
+            continue;
+        }
+        key = k;
+        let level = l
+            .split_once(": ")
+            .map(|x| x.0)
+            .filter(|w| w.len() <= 8 && w.chars().all(|c| c.is_ascii_alphabetic()))
+            .unwrap_or("");
+        rows.push(vec![
+            Cell::Str(source.into()),
+            Cell::Int(n as i64 + 1),
+            Cell::Int(i64::from(game_s)),
+            Cell::Str(level.into()),
+            Cell::Int(1),
+            Cell::Str(l.chars().take(MAX_LINE).collect()),
+        ]);
+    }
+    if dropped > 0 {
+        rows.push(vec![
+            Cell::Str(source.into()),
+            Cell::Int(text.lines().count() as i64),
+            Cell::Int(i64::from(game_s)),
+            Cell::Str("".into()),
+            Cell::Int(1),
+            Cell::Str(format!("[log_lines cap: {dropped} further lines left out]")),
+        ]);
+    }
+    Table {
+        name: "log_lines".into(),
+        columns: ["source", "line", "game_s", "level", "repeat", "text"]
+            .map(String::from)
+            .to_vec(),
+        rows,
+    }
+}
+
 /// Signature of a `warning:` / `error:` headline: hex-looking tokens become `H`, digit runs `N`, cut at 160 chars.
 /// Stack-trace frames (indented continuation lines), `stack traceback:` and `Invalid args to yield` (already counted in
 /// `log_events`) give `None`.
@@ -377,6 +444,11 @@ fn lua_signature(msg: &str) -> Option<String> {
     {
         return None;
     }
+    Some(normalise(msg).chars().take(160).collect())
+}
+
+/// Hex-looking tokens -> `H`, digit runs -> `N`.
+fn normalise(msg: &str) -> String {
     let mut out = String::new();
     for (i, tok) in msg.split(' ').enumerate() {
         if i > 0 {
@@ -405,7 +477,7 @@ fn lua_signature(msg: &str) -> Option<String> {
             }
         }
     }
-    Some(out.chars().take(160).collect())
+    out
 }
 
 /// At most this many distinct signatures per game; the rest is counted under `(other)`.
@@ -477,6 +549,9 @@ fn run(kind: u32, text: &str) -> String {
         k if k == Kind::LuaErrors as u32 => {
             serde_json::to_string(&Ok::<_, String>(vec![parse_lua_errors(text)]))
         }
+        k if k == Kind::LogLines as u32 => {
+            serde_json::to_string(&Ok::<_, String>(vec![parse_log_lines(text, "game")]))
+        }
         k if k == Kind::LlmcLog as u32 => {
             serde_json::to_string(&Ok::<_, String>(vec![parse_llmc_log(text)]))
         }
@@ -515,6 +590,20 @@ mod tests {
         );
         assert_eq!(s.iter().map(|m| m.t_s).collect::<Vec<_>>(), [0, 60]);
         assert_eq!(s[1].addr32_mb, 4);
+    }
+
+    #[test]
+    fn log_lines_fold_floods() {
+        let t = parse_log_lines(
+            "debug: Session time: 00:00:10  Game time: 00:00:09  Heap: 1.0M / 2.0M\n\
+             warning: x 1\nwarning: x 2\nwarning: x 3\ninfo: done\n",
+            "game",
+        );
+        assert_eq!(t.rows.len(), 3);
+        assert_eq!(t.rows[1][4], Cell::Int(3));
+        assert_eq!(t.rows[1][1], Cell::Int(2));
+        assert_eq!(t.rows[1][2], Cell::Int(9));
+        assert_eq!(t.rows[1][3], Cell::Str("warning".into()));
     }
 
     #[test]

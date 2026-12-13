@@ -59,6 +59,12 @@ impl LogParser for WasmParser {
         Ok(r.ok().and_then(Result::ok).unwrap_or_default())
     }
 
+    fn parse_log_lines(&self, text: &str) -> Result<Vec<Table>> {
+        let r: Result<Result<Vec<Table>, String>, _> =
+            serde_json::from_str(&self.call(Kind::LogLines, text)?);
+        Ok(r.ok().and_then(Result::ok).unwrap_or_default())
+    }
+
     fn parse_audit(&self, xml: &str) -> Result<Vec<Table>> {
         let r: Result<Vec<Table>, String> = serde_json::from_str(&self.call(Kind::Audit, xml)?)?;
         r.map_err(anyhow::Error::msg)

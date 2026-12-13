@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Table/view `log_lines` (source, line, game_s, level, repeat, text): the whole game log for text search, consecutive near-identical lines folded (`repeat`), text cut at 500 chars, 150000 rows per game at most. New parser kind `LogLines` (5); a module built before it yields no table. Always filter by `game_id` and `LIMIT`. Bridge log not ingested yet (the file holds many games; per-game cut pending). Re-ingest games to fill it.
 - `llmc_log` gains `line` (log line number) and `raw` (the whole `[WAFL LLM]` line, untruncated), and the audit dashboard a filterable table of raw lines (variables `llmc_kind`, `llmc_text`), so diagnosis no longer needs the game log sent by hand. Re-ingest games to fill the columns.
 - `games.log_bytes` (size of `game_<id>.log`) and a perf dashboard panel with a 20 MB warning threshold (a Lua error flood gave a 127 MB log instead of ~5 MB); the log is now read once per game. Re-ingest games to fill the column.
 - Table/view `lua_errors` (game minute, level, normalised signature, count): the `warning:`/`error:` headlines of the game log, numbers and addresses normalised, stack frames and `Invalid args to yield` left out, at most 200 signatures per game (rest `(other)`). New parser kind `LuaErrors` (4); a module built before it yields no table. Perf dashboard: table, per-minute trend and per-game bar.
