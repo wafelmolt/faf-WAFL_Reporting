@@ -195,6 +195,27 @@ CREATE OR REPLACE VIEW audit_trace AS SELECT * FROM read_parquet('/parquet/audit
 --changeset wafl:view-audit_vu runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_vu AS SELECT * FROM read_parquet('/parquet/audit_vu/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-audit_repli runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_repli AS SELECT CAST(NULL AS VARCHAR) AS nature, CAST(NULL AS VARCHAR) AS evt, CAST(NULL AS VARCHAR) AS nom, CAST(NULL AS VARCHAR) AS groupe, CAST(NULL AS BIGINT) AS ia, CAST(NULL AS DOUBLE) AS r, CAST(NULL AS DOUBLE) AS seuil, CAST(NULL AS DOUBLE) AS sortie, CAST(NULL AS VARCHAR) AS via, CAST(NULL AS VARCHAR) AS raison, CAST(NULL AS BIGINT) AS part, CAST(NULL AS BIGINT) AS n, CAST(NULL AS DOUBLE) AS est, CAST(NULL AS BIGINT) AS seq, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
+--changeset wafl:view-audit_repli runAlways:true failOnError:false
+CREATE OR REPLACE VIEW audit_repli AS SELECT * FROM read_parquet('/parquet/audit_repli/*/*.parquet', hive_partitioning=true, union_by_name=true);
+
+--changeset wafl:stub-audit_repli_bilan runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_repli_bilan AS SELECT CAST(NULL AS VARCHAR) AS nature, CAST(NULL AS BIGINT) AS entrees, CAST(NULL AS BIGINT) AS sortis, CAST(NULL AS BIGINT) AS ordres, CAST(NULL AS BIGINT) AS via_l_l_m, CAST(NULL AS BIGINT) AS sans_l_l_m, CAST(NULL AS BIGINT) AS fins, CAST(NULL AS BIGINT) AS fin_force, CAST(NULL AS BIGINT) AS fin_menace, CAST(NULL AS BIGINT) AS fin_bilan, CAST(NULL AS BIGINT) AS fin_plafond, CAST(NULL AS BIGINT) AS fin_disparu, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
+--changeset wafl:view-audit_repli_bilan runAlways:true failOnError:false
+CREATE OR REPLACE VIEW audit_repli_bilan AS SELECT * FROM read_parquet('/parquet/audit_repli_bilan/*/*.parquet', hive_partitioning=true, union_by_name=true);
+
+--changeset wafl:stub-audit_repli_sim runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_repli_sim AS SELECT CAST(NULL AS BIGINT) AS t, CAST(NULL AS BIGINT) AS ia, CAST(NULL AS BOOLEAN) AS ok, CAST(NULL AS VARCHAR) AS raison, CAST(NULL AS BIGINT) AS pertes_nous, CAST(NULL AS BIGINT) AS pertes_adversaire, CAST(NULL AS BIGINT) AS pertes_nous_avant, CAST(NULL AS BIGINT) AS pertes_adversaire_avant, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
+--changeset wafl:view-audit_repli_sim runAlways:true failOnError:false
+CREATE OR REPLACE VIEW audit_repli_sim AS SELECT * FROM read_parquet('/parquet/audit_repli_sim/*/*.parquet', hive_partitioning=true, union_by_name=true);
+
 --changeset wafl:view-mem_by_game runAlways:true failOnError:false
 CREATE OR REPLACE VIEW mem_by_game AS SELECT m.*, g.player, g.host_pc, g.exclude_reason IS NOT NULL AS excluded, coalesce(g.group_label, 'unlabeled') AS group_label
   FROM mem_samples m JOIN games g ON g.game_id = CAST(m.game_id AS VARCHAR);
