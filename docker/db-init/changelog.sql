@@ -59,7 +59,7 @@ FROM d WHERE ds > 0 GROUP BY ALL;
 
 --changeset wafl:stub-llmc_log runAlways:true
 -- empty typed placeholder so dashboards work before the first game
-CREATE OR REPLACE VIEW llmc_log AS SELECT CAST(NULL AS BIGINT) AS game_s, CAST(NULL AS BIGINT) AS t_s, CAST(NULL AS VARCHAR) AS kind, CAST(NULL AS BIGINT) AS army, CAST(NULL AS BIGINT) AS value, CAST(NULL AS BIGINT) AS previous, CAST(NULL AS VARCHAR) AS text, CAST(NULL AS VARCHAR) AS detail, CAST(NULL AS VARCHAR) AS game_id WHERE false;
+CREATE OR REPLACE VIEW llmc_log AS SELECT CAST(NULL AS BIGINT) AS game_s, CAST(NULL AS BIGINT) AS t_s, CAST(NULL AS VARCHAR) AS kind, CAST(NULL AS BIGINT) AS army, CAST(NULL AS BIGINT) AS value, CAST(NULL AS BIGINT) AS previous, CAST(NULL AS VARCHAR) AS text, CAST(NULL AS VARCHAR) AS detail, CAST(NULL AS BIGINT) AS line, CAST(NULL AS VARCHAR) AS raw, CAST(NULL AS VARCHAR) AS game_id WHERE false;
 
 --changeset wafl:view-llmc_log runAlways:true failOnError:false
 -- `[WAFL LLM]` lines of the game log (POI markers, ACU labels, imposed phases). Casts: a column that is null in every
@@ -67,7 +67,8 @@ CREATE OR REPLACE VIEW llmc_log AS SELECT CAST(NULL AS BIGINT) AS game_s, CAST(N
 -- t_s = time written in the line (POI markers).
 CREATE OR REPLACE VIEW llmc_log AS SELECT CAST(game_s AS BIGINT) AS game_s, CAST(t_s AS BIGINT) AS t_s, CAST(kind AS VARCHAR) AS kind,
   CAST(army AS BIGINT) AS army, CAST(value AS BIGINT) AS value, CAST(previous AS BIGINT) AS previous, CAST(text AS VARCHAR) AS text,
-  CAST(detail AS VARCHAR) AS detail, CAST(game_id AS VARCHAR) AS game_id
+  CAST(detail AS VARCHAR) AS detail, CAST(line AS BIGINT) AS line, CAST(raw AS VARCHAR) AS raw,
+  CAST(game_id AS VARCHAR) AS game_id
 FROM read_parquet('/parquet/llmc_log/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
 --changeset wafl:stub-lua_errors runAlways:true

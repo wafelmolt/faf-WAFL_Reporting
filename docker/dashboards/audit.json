@@ -40,6 +40,41 @@
             "$__all"
           ]
         }
+      },
+      {
+        "name": "llmc_kind",
+        "label": "LLMC log kind",
+        "type": "query",
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "wafl-duckdb"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": null,
+        "query": "SELECT DISTINCT kind FROM llmc_log ORDER BY kind",
+        "definition": "kinds",
+        "refresh": 2,
+        "sort": 0,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "llmc_text",
+        "label": "LLMC log text contains",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        }
       }
     ]
   },
@@ -778,6 +813,39 @@
             "uid": "wafl-duckdb"
           },
           "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, game_s AS game_s, previous AS probe, text AS model, value AS acu_id\nFROM llmc_log WHERE kind='acu_label_probe_missing' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY game_id, game_s, previous LIMIT 200",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 18,
+      "type": "table",
+      "title": "Raw [WAFL LLM] log lines (llmc_log)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "description": "Raw game-log lines, filtered by the Games, LLMC log kind and text variables. Capped at 2000 lines, in log order.",
+      "gridPos": {
+        "x": 0,
+        "y": 93,
+        "w": 24,
+        "h": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, line, game_s, kind, raw\nFROM llmc_log WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND kind IN (${llmc_kind:sqlstring})\n  AND raw ILIKE '%' || '${llmc_text:sqlstring}' || '%'\nORDER BY game_id, line LIMIT 2000",
           "format": 1,
           "editorMode": "code"
         }

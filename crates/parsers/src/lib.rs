@@ -206,12 +206,13 @@ pub fn parse_audit(xml: &str) -> Result<Vec<Table>, String> {
 /// `poi_visible` (value), `acu_label_army` (army, value = ACU id), `acu_label_model` (text = model, value = ACU id),
 /// `acu_label_drawn` (value = ACU id), `acu_label_probe_missing` (previous = probe number, value = ACU id, text = model,
 /// label absent), `acu_label_visible` (value = ACU id), `acu_label_active`, `phase_imposed` (text = army name, detail = phase,
-/// value = seconds), `other` (text = the line).
+/// value = seconds), `other` (text = the line). `line` = 1-based line number in the log, `raw` = the whole line without
+/// the `info: ` level, untruncated.
 pub fn parse_llmc_log(text: &str) -> Table {
     const P: &str = "info: [WAFL LLM] ";
     let mut game_s = 0u32;
     let mut rows = Vec::new();
-    for l in text.lines() {
+    for (n, l) in text.lines().enumerate() {
         if let Some(r) = l.strip_prefix("debug: Session time: ") {
             if let Some(g) = r.split_whitespace().nth(3).and_then(hms) {
                 game_s = g;
@@ -351,12 +352,14 @@ pub fn parse_llmc_log(text: &str) -> Table {
             int(row.4),
             row.5,
             row.6,
+            Cell::Int(n as i64 + 1),
+            s(&l["info: ".len()..]),
         ]);
     }
     Table {
         name: "llmc_log".into(),
         columns: [
-            "game_s", "t_s", "kind", "army", "value", "previous", "text", "detail",
+            "game_s", "t_s", "kind", "army", "value", "previous", "text", "detail", "line", "raw",
         ]
         .map(String::from)
         .to_vec(),
@@ -567,6 +570,11 @@ mod tests {
             ]
         );
         assert_eq!(&t.rows[1][3..6], [Cell::Int(2), Cell::Int(4), Cell::Int(1)]);
+        assert_eq!(t.rows[0][8], Cell::Int(2));
+        assert_eq!(
+            t.rows[10][9],
+            Cell::Str("[WAFL LLM] something new".into())
+        );
         assert_eq!(t.rows[2][4], Cell::Int(5));
         assert_eq!(t.rows[7][4], Cell::Int(120));
     }
