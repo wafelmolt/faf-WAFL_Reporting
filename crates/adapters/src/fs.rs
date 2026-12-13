@@ -98,10 +98,10 @@ impl GameSource for LayoutSource {
         let Some(p) = self.path(game_id, file) else {
             return Ok(None);
         };
-        match std::fs::read(p) {
+        match std::fs::read(&p) {
             Ok(b) => Ok(Some(String::from_utf8_lossy(&b).into_owned())),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(e) => Err(e.into()),
+            Err(e) => Err(anyhow::Error::new(e).context(format!("read {}", p.display()))),
         }
     }
 

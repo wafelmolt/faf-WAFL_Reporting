@@ -1,4 +1,4 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
 use arrow_array::{
     ArrayRef, BooleanArray, Float32Array, Float64Array, Int64Array, RecordBatch, StringArray,
     UInt32Array, UInt64Array,
@@ -39,12 +39,17 @@ impl ParquetStore {
             cols.into_iter().map(|c| c.1).collect(),
         )?;
         let path = self.0.join(rel);
-        std::fs::create_dir_all(path.parent().unwrap())?;
+        let dir = path.parent().unwrap();
+        std::fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
         let props = WriterProperties::builder()
             .set_compression(Compression::ZSTD(ZstdLevel::default()))
             .build();
         let mut w =
-            ArrowWriter::try_new(std::fs::File::create(path)?, batch.schema(), Some(props))?;
+            ArrowWriter::try_new(
+            std::fs::File::create(&path).with_context(|| format!("write {}", path.display()))?,
+            batch.schema(),
+            Some(props),
+        )?;
         w.write(&batch)?;
         w.close()?;
         Ok(())
