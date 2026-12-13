@@ -48,6 +48,8 @@ Generated meta: a game without meta gets `<meta_dir>/<id>.json` (`meta_dir` / `W
 
 `games/<id>.parquet`, `hosts/<host_pc>.parquet`, and `mem_samples|sim_speed|log_events|audit_<element>/game_id=<id>/data.parquet`.
 
+Game log LLM lines: table `llmc_log` (`game_s`, `t_s`, `kind`, `army`, `value`, `previous`, `text`, `detail`), kinds `poi_markers_change`, `poi_markers_received`, `poi_visible`, `acu_label_army`, `acu_label_model`, `acu_label_drawn`, `acu_label_probe_missing`, `acu_label_visible`, `acu_label_active`, `phase_imposed`, `other`.
+
 Audit (`audit-<id>.xml`, schema `urn:wafl:llmcommander:audit:1`, `schemaVersion` 1.x, XSD in faf-WAFL_LLMCommander `tools/audit-1.1.xsd`): one table per element (`audit_armee`, `audit_echantillon`, `audit_pont`, `audit_llm`, `audit_appel`, `audit_levier`, `audit_ordre`, `audit_creux`, `audit_menace`, `audit_decision`, `audit_force` = units per category and army side, `audit_constat`, `audit_mort`, `audit_acu`, `audit_amelioration`, `audit_vu`). Columns are the element attributes in snake_case, types inferred (bool/int/float/text); the parent element's attributes are added as `p_<attr>` (e.g. `audit_force.p_t`, `p_ia`). Query with `union_by_name=true`. The XSD itself is not validated at ingest, only the root and `schemaVersion`.
 
 ```sql

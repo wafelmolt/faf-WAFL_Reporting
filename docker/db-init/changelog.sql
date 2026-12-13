@@ -57,6 +57,19 @@ SELECT CAST(game_id AS VARCHAR) AS game_id, CAST(t_game_s / 60 AS INTEGER) AS ga
   CAST(sum(dg) AS DOUBLE) / NULLIF(sum(ds), 0) AS speed, CAST(sum(ds) AS BIGINT) AS real_s, CAST(max(heap_mb) AS DOUBLE) AS heap_mb
 FROM d WHERE ds > 0 GROUP BY ALL;
 
+--changeset wafl:stub-llmc_log runAlways:true
+-- empty typed placeholder so dashboards work before the first game
+CREATE OR REPLACE VIEW llmc_log AS SELECT CAST(NULL AS BIGINT) AS game_s, CAST(NULL AS BIGINT) AS t_s, CAST(NULL AS VARCHAR) AS kind, CAST(NULL AS BIGINT) AS army, CAST(NULL AS BIGINT) AS value, CAST(NULL AS BIGINT) AS previous, CAST(NULL AS VARCHAR) AS text, CAST(NULL AS VARCHAR) AS detail, CAST(NULL AS VARCHAR) AS game_id WHERE false;
+
+--changeset wafl:view-llmc_log runAlways:true failOnError:false
+-- `[WAFL LLM]` lines of the game log (POI markers, ACU labels, imposed phases). Casts: a column that is null in every
+-- game of a file is stored as text, so the types are fixed here. game_s = game time of the previous Session line,
+-- t_s = time written in the line (POI markers).
+CREATE OR REPLACE VIEW llmc_log AS SELECT CAST(game_s AS BIGINT) AS game_s, CAST(t_s AS BIGINT) AS t_s, CAST(kind AS VARCHAR) AS kind,
+  CAST(army AS BIGINT) AS army, CAST(value AS BIGINT) AS value, CAST(previous AS BIGINT) AS previous, CAST(text AS VARCHAR) AS text,
+  CAST(detail AS VARCHAR) AS detail, CAST(game_id AS VARCHAR) AS game_id
+FROM read_parquet('/parquet/llmc_log/*/*.parquet', hive_partitioning=true, union_by_name=true);
+
 --changeset wafl:view-audit_acu runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_acu AS SELECT * FROM read_parquet('/parquet/audit_acu/*/*.parquet', hive_partitioning=true, union_by_name=true);
 

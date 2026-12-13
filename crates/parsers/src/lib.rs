@@ -200,8 +200,175 @@ pub fn parse_audit(xml: &str) -> Result<Vec<Table>, String> {
         .collect())
 }
 
+/// `info: [WAFL LLM] ...` lines of the game log as table `llmc_log` (columns: game_s = game time of the previous
+/// `Session time` line, t_s = time written in the line when there is one, kind, army, value, previous, text, detail).
+/// Kinds: `poi_markers_change` (army, previous -> value), `poi_markers_received` (army, value, previous),
+/// `poi_visible` (value), `acu_label_army` (army, value = ACU id), `acu_label_model` (text = model, value = ACU id),
+/// `acu_label_drawn` (value = ACU id), `acu_label_probe_missing` (previous = probe number, value = ACU id, text = model,
+/// label absent), `acu_label_visible` (value = ACU id), `acu_label_active`, `phase_imposed` (text = army name, detail = phase,
+/// value = seconds), `other` (text = the line).
+pub fn parse_llmc_log(text: &str) -> Table {
+    const P: &str = "info: [WAFL LLM] ";
+    let mut game_s = 0u32;
+    let mut rows = Vec::new();
+    for l in text.lines() {
+        if let Some(r) = l.strip_prefix("debug: Session time: ") {
+            if let Some(g) = r.split_whitespace().nth(3).and_then(hms) {
+                game_s = g;
+            }
+            continue;
+        }
+        let Some(r) = l.strip_prefix(P) else { continue };
+        let num = |s: &str| s.trim().parse::<i64>().ok();
+        let int = |o: Option<i64>| o.map_or(Cell::Null, Cell::Int);
+        let s = |x: &str| Cell::Str(x.to_string());
+        // (t_s, kind, army, value, previous, text, detail)
+        let mut row = (None, "other", None, None, None, Cell::Null, Cell::Null);
+        if let Some(rest) = r.strip_prefix("marqueurs POI : ") {
+            let w: Vec<&str> = rest.split_whitespace().collect();
+            // "armee A X -> Y a T s" | "armee A recoit N (avant M) a T s" | "N visible(s) a l'ecran a T s"
+            if w.first() == Some(&"armee") && w.get(3) == Some(&"->") {
+                row = (
+                    num(w[w.len() - 2]),
+                    "poi_markers_change",
+                    num(w[1]),
+                    num(w[4]),
+                    num(w[2]),
+                    Cell::Null,
+                    Cell::Null,
+                );
+            } else if w.first() == Some(&"armee") && w.get(2) == Some(&"recoit") {
+                row = (
+                    num(w[w.len() - 2]),
+                    "poi_markers_received",
+                    num(w[1]),
+                    num(w[3]),
+                    num(w[5].trim_end_matches(')')),
+                    Cell::Null,
+                    Cell::Null,
+                );
+            } else if w.get(1) == Some(&"visible(s)") {
+                row = (
+                    num(w[w.len() - 2]),
+                    "poi_visible",
+                    None,
+                    num(w[0]),
+                    None,
+                    Cell::Null,
+                    Cell::Null,
+                );
+            }
+        } else if let Some(rest) = r.strip_prefix("etiquette ACU : armee ") {
+            let w: Vec<&str> = rest.split_whitespace().collect();
+            if w.len() == 3 && w[1] == "ACU" {
+                row = (
+                    None,
+                    "acu_label_army",
+                    num(w[0]),
+                    num(w[2]),
+                    None,
+                    Cell::Null,
+                    Cell::Null,
+                );
+            }
+        } else if let Some(rest) = r.strip_prefix("etiquettes ACU : ") {
+            if let Some((model, id)) = rest.rsplit_once(" sur ") {
+                row = (
+                    None,
+                    "acu_label_model",
+                    None,
+                    num(id),
+                    None,
+                    s(model),
+                    Cell::Null,
+                );
+            } else if let Some(p) = rest.strip_prefix("sonde ") {
+                // "sonde N <model> (ID) inconnu, etiquette absente"
+                let (n, m) = p.split_once(' ').unwrap_or(("", p));
+                if let Some((model, id)) = m
+                    .rsplit_once(" (")
+                    .and_then(|(a, b)| Some((a, b.split(')').next()?)))
+                {
+                    row = (
+                        None,
+                        "acu_label_probe_missing",
+                        None,
+                        num(id),
+                        num(n),
+                        s(model),
+                        Cell::Null,
+                    );
+                }
+            } else if let Some(id) = rest
+                .strip_prefix("ACU ")
+                .and_then(|x| x.strip_suffix(" visible, etiquette dessinee"))
+            {
+                row = (
+                    None,
+                    "acu_label_visible",
+                    None,
+                    num(id),
+                    None,
+                    Cell::Null,
+                    Cell::Null,
+                );
+            } else if rest.starts_with("OnFrame actif") {
+                row.1 = "acu_label_active";
+            } else if let Some(id) = rest.strip_prefix("etiquette de ") {
+                row = (
+                    None,
+                    "acu_label_drawn",
+                    None,
+                    num(id.split_whitespace().next().unwrap_or("")),
+                    None,
+                    Cell::Null,
+                    s(rest),
+                );
+            }
+        } else if let Some((name, rest)) = r.split_once(" : phase ") {
+            let w: Vec<&str> = rest.split_whitespace().collect();
+            if w.len() >= 4 && w[1] == "imposee" {
+                row = (
+                    None,
+                    "phase_imposed",
+                    None,
+                    num(w[3]),
+                    None,
+                    s(name),
+                    s(w[0]),
+                );
+            }
+        }
+        if row.1 == "other" {
+            row.5 = s(&r.chars().take(200).collect::<String>());
+        }
+        rows.push(vec![
+            Cell::Int(i64::from(game_s)),
+            int(row.0),
+            s(row.1),
+            int(row.2),
+            int(row.3),
+            int(row.4),
+            row.5,
+            row.6,
+        ]);
+    }
+    Table {
+        name: "llmc_log".into(),
+        columns: [
+            "game_s", "t_s", "kind", "army", "value", "previous", "text", "detail",
+        ]
+        .map(String::from)
+        .to_vec(),
+        rows,
+    }
+}
+
 fn run(kind: u32, text: &str) -> String {
     match kind {
+        k if k == Kind::LlmcLog as u32 => {
+            serde_json::to_string(&Ok::<_, String>(vec![parse_llmc_log(text)]))
+        }
         k if k == Kind::MemLog as u32 => serde_json::to_string(&parse_memlog(text)),
         k if k == Kind::Audit as u32 => serde_json::to_string(&parse_audit(text)),
         _ => serde_json::to_string(&parse_gamelog(text)),
@@ -237,6 +404,63 @@ mod tests {
         );
         assert_eq!(s.iter().map(|m| m.t_s).collect::<Vec<_>>(), [0, 60]);
         assert_eq!(s[1].addr32_mb, 4);
+    }
+
+    #[test]
+    fn llmc_log_lines() {
+        let t = parse_llmc_log(
+            "debug: Session time: 00:05:00  Game time: 00:04:30  Heap: 1.0M / 2.0M\n\
+             info: [WAFL LLM] marqueurs POI : armee 3 0 -> 2 a 263 s\n\
+             info: [WAFL LLM] marqueurs POI : armee 2 recoit 4 (avant 1) a 270 s\n\
+             info: [WAFL LLM] marqueurs POI : 5 visible(s) a l'ecran a 3 s\n\
+             info: [WAFL LLM] etiquette ACU : armee 2 ACU 1048576\n\
+             info: [WAFL LLM] etiquettes ACU : Haiku 5.5 sur 2097152\n\
+             info: [WAFL LLM] etiquettes ACU : etiquette de 2097152 dessinee (point connu)\n\
+             info: [WAFL LLM] etiquettes ACU : OnFrame actif\n\
+             info: [WAFL LLM] Gibson (AI: Gong Adaptive) : phase TECH imposee pour 120 s\n\
+             info: [WAFL LLM] etiquettes ACU : sonde 4 Haiku 5.5 (1048576) inconnu, etiquette absente\n\
+             info: [WAFL LLM] etiquettes ACU : ACU 3145728 visible, etiquette dessinee\n\
+             info: [WAFL LLM] something new\n",
+        );
+        let k: Vec<_> = t
+            .rows
+            .iter()
+            .map(|r| match &r[2] {
+                Cell::Str(s) => s.as_str(),
+                _ => "",
+            })
+            .collect();
+        assert_eq!(
+            k,
+            [
+                "poi_markers_change",
+                "poi_markers_received",
+                "poi_visible",
+                "acu_label_army",
+                "acu_label_model",
+                "acu_label_drawn",
+                "acu_label_active",
+                "phase_imposed",
+                "acu_label_probe_missing",
+                "acu_label_visible",
+                "other"
+            ]
+        );
+        // 0 -> 2 for army 3 at 263 s, game time of the last Session line (270 s)
+        assert_eq!(
+            &t.rows[0][..6],
+            [
+                Cell::Int(270),
+                Cell::Int(263),
+                Cell::Str("poi_markers_change".into()),
+                Cell::Int(3),
+                Cell::Int(2),
+                Cell::Int(0)
+            ]
+        );
+        assert_eq!(&t.rows[1][3..6], [Cell::Int(2), Cell::Int(4), Cell::Int(1)]);
+        assert_eq!(t.rows[2][4], Cell::Int(5));
+        assert_eq!(t.rows[7][4], Cell::Int(120));
     }
 
     #[test]
