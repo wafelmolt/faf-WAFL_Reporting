@@ -552,6 +552,9 @@ fn run(kind: u32, text: &str) -> String {
         k if k == Kind::LogLines as u32 => {
             serde_json::to_string(&Ok::<_, String>(vec![parse_log_lines(text, "game")]))
         }
+        k if k == Kind::BridgeLines as u32 => {
+            serde_json::to_string(&Ok::<_, String>(vec![parse_log_lines(text, "bridge")]))
+        }
         k if k == Kind::LlmcLog as u32 => {
             serde_json::to_string(&Ok::<_, String>(vec![parse_llmc_log(text)]))
         }

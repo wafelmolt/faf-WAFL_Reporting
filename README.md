@@ -48,7 +48,7 @@ Generated meta: a game without meta gets `<meta_dir>/<id>.json` (`meta_dir` / `W
 
 `games/<id>.parquet`, `hosts/<host_pc>.parquet`, and `mem_samples|sim_speed|log_events|audit_<element>/game_id=<id>/data.parquet`.
 
-Whole game log (text search, filter by `game_id`, use `LIMIT`): table `log_lines` (`source`, `line`, `game_s`, `level`, `repeat`, `text`).
+Whole game log and per-game bridge journal `bridge_<id>.log` (text search, filter by `game_id`, use `LIMIT`): table `log_lines` (`source`, `line`, `game_s`, `level`, `repeat`, `text`).
 
 Game log LLM lines: table `llmc_log` (`game_s`, `t_s`, `kind`, `army`, `value`, `previous`, `text`, `detail`, `line`, `raw` = the untruncated log line), kinds `poi_markers_change`, `poi_markers_received`, `poi_visible`, `acu_label_army`, `acu_label_model`, `acu_label_drawn`, `acu_label_probe_missing`, `acu_label_visible`, `acu_label_active`, `phase_imposed`, `other`.
 
