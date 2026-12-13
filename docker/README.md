@@ -37,7 +37,7 @@ Lets an MCP client on your machine (for example a local Claude Code session) rea
 2. `GRAFANA_SERVICE_ACCOUNT_TOKEN=<token> docker compose --profile mcp up -d`
 3. Point the client at `http://127.0.0.1:8000/mcp` (streamable HTTP; health check `http://127.0.0.1:8000/healthz`).
 
-The server runs with `--disable-write`, is bound to the loopback and is not reachable from the cloud. **Untested**; also unchecked whether its tools can run queries against the community DuckDB data source (its SQL tools target ClickHouse, PostgreSQL, MySQL...); if not, the client reads the Parquet files directly through DuckDB instead.
+The server runs without `--disable-write`: that flag also blocks `POST /api/ds/query`, which `grafana_api_request` needs to run dashboard SQL against the DuckDB data source. Nothing is written in practice because the service account stays **Viewer**. It is bound to the loopback and is not reachable from the cloud. **Untested**; also unchecked whether its tools can run queries against the community DuckDB data source (its SQL tools target ClickHouse, PostgreSQL, MySQL...); if not, the client reads the Parquet files directly through DuckDB instead.
 
 Example panel queries:
 
