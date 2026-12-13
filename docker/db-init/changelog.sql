@@ -70,6 +70,17 @@ CREATE OR REPLACE VIEW llmc_log AS SELECT CAST(game_s AS BIGINT) AS game_s, CAST
   CAST(detail AS VARCHAR) AS detail, CAST(game_id AS VARCHAR) AS game_id
 FROM read_parquet('/parquet/llmc_log/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-lua_errors runAlways:true
+-- empty typed placeholder so dashboards work before the first game
+CREATE OR REPLACE VIEW lua_errors AS SELECT CAST(NULL AS BIGINT) AS game_minute, CAST(NULL AS VARCHAR) AS level, CAST(NULL AS VARCHAR) AS signature, CAST(NULL AS BIGINT) AS count, CAST(NULL AS VARCHAR) AS game_id WHERE false;
+
+--changeset wafl:view-lua_errors runAlways:true failOnError:false
+-- `warning:` / `error:` headlines of the game log counted per game minute, numbers and addresses normalised
+-- (stack frames and `Invalid args to yield`, already in log_events, are left out). Casts: see llmc_log.
+CREATE OR REPLACE VIEW lua_errors AS SELECT CAST(game_minute AS BIGINT) AS game_minute, CAST(level AS VARCHAR) AS level,
+  CAST(signature AS VARCHAR) AS signature, CAST(count AS BIGINT) AS count, CAST(game_id AS VARCHAR) AS game_id
+FROM read_parquet('/parquet/lua_errors/*/*.parquet', hive_partitioning=true, union_by_name=true);
+
 --changeset wafl:view-audit_acu runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_acu AS SELECT * FROM read_parquet('/parquet/audit_acu/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
