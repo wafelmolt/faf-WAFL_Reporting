@@ -621,6 +621,38 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Memory report per game (slopes, log fit projections, minutes to 3800 MB)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "SELECT game_id, group_label, round(duration_min,0) AS duration_min, max_addr32_mb, round(slope_mb_per_min,1) AS slope_mb_per_min, round(r2_lin,2) AS r2_lin, round(tail_slope_mb_per_min,1) AS tail_slope_mb_per_min, round(r2_ln,2) AS r2_ln, CAST(round(ln_fit_45,0) AS BIGINT) AS ln_fit_45, CAST(round(ln_fit_90,0) AS BIGINT) AS ln_fit_90, CAST(round(ln_fit_120,0) AS BIGINT) AS ln_fit_120, round(ceiling_min,0) AS ceiling_min FROM mem_report_by_game ORDER BY game_id DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }
