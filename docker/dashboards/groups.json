@@ -112,7 +112,7 @@
     {
       "id": 3,
       "type": "table",
-      "title": "Retreat orders refused by the sim, by reason",
+      "title": "Retreat orders refused by the sim (reason, group)",
       "datasource": {
         "type": "motherduck-duckdb-datasource",
         "uid": "wafl-duckdb"
@@ -130,7 +130,7 @@
             "type": "motherduck-duckdb-datasource",
             "uid": "wafl-duckdb"
           },
-          "rawSql": "\nSELECT arg, coalesce(raison,'(none)') AS reason, CAST(count(*) AS BIGINT) AS n\nFROM audit_levier WHERE type = 'retreat' AND arg <> 'end' AND NOT ok AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY arg, raison ORDER BY n DESC LIMIT 50",
+          "rawSql": "\nSELECT arg, coalesce(raison,'(none)') AS reason, coalesce(groupe,'(unknown, before LLMC audit groupe)') AS grp, CAST(count(*) AS BIGINT) AS n\nFROM audit_levier WHERE type = 'retreat' AND arg <> 'end' AND NOT ok AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY arg, raison, groupe ORDER BY n DESC LIMIT 50",
           "format": 1,
           "editorMode": "code"
         }
