@@ -1,6 +1,6 @@
 use anyhow::{Context, Result};
 use wafl_adapters::{
-    Config, FsSource, LayoutSource, ParquetStore, SysProbe, WasmParser, load_plugins,
+    Config, FsSource, LayoutSource, MetaSource, ParquetStore, SysProbe, WasmParser, load_plugins,
 };
 use wafl_core::{GameSource, HostProbe, SeriesStore, ingest_game, ingest_new};
 
@@ -141,7 +141,11 @@ fn main() -> Result<()> {
         "ingest" => {
             let cfg = Config::load()?;
             let (src, store) = (
-                FsSource(cfg.input_dir.clone()),
+                MetaSource {
+                    inner: FsSource(cfg.input_dir.clone()),
+                    meta_dir: cfg.meta_path(),
+                    player: cfg.player.clone(),
+                },
                 ParquetStore(cfg.output_dir.clone()),
             );
             let parser = WasmParser::load(&cfg.wasm_path()?)?;
@@ -160,12 +164,16 @@ fn main() -> Result<()> {
         }
         "watch" => {
             let cfg = Config::load()?;
-            let src = LayoutSource {
-                game_logs: cfg.game_log_dir.clone().context("game_log_dir not set")?,
-                memlogs: cfg.memlog_dir.clone(),
-                audits: cfg.audit_dir.clone(),
-                hw_json: cfg.hw_json.clone(),
-                bridge_log: cfg.bridge_log.clone(),
+            let src = MetaSource {
+                inner: LayoutSource {
+                    game_logs: cfg.game_log_dir.clone().context("game_log_dir not set")?,
+                    memlogs: cfg.memlog_dir.clone(),
+                    audits: cfg.audit_dir.clone(),
+                    hw_json: cfg.hw_json.clone(),
+                    bridge_log: cfg.bridge_log.clone(),
+                },
+                meta_dir: cfg.meta_path(),
+                player: cfg.player.clone(),
             };
             let store = ParquetStore(cfg.output_dir.clone());
             let parser = WasmParser::load(&cfg.wasm_path()?)?;

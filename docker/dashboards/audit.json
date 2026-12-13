@@ -1,0 +1,559 @@
+{
+  "uid": "wafl-audit",
+  "title": "WAFL - LLM Commander audit per game",
+  "tags": [
+    "wafl",
+    "reporting",
+    "llmc"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "",
+  "templating": {
+    "list": [
+      {
+        "name": "game",
+        "label": "Games",
+        "type": "query",
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "wafl-duckdb"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": null,
+        "query": "SELECT game_id FROM games WHERE exclude_reason IS NULL ORDER BY game_id DESC LIMIT 20",
+        "definition": "games",
+        "refresh": 2,
+        "sort": 0,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "LLM calls, bridge and end of game per game",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(g.game_id AS VARCHAR) AS game, coalesce(g.group_label,'unlabeled') AS cohort,\n  round(g.duration_game_s/60.0,1) AS duration_min, coalesce(p.fin,'?') AS end_reason,\n  CAST(coalesce(l.appels,0) AS BIGINT) AS llm_calls, round(coalesce(l.cout,0),4) AS llm_cost,\n  CAST(coalesce(l.premier_texte_median,0) AS BIGINT) AS first_text_median, CAST(coalesce(l.refus429,0) AS BIGINT) AS refused_429,\n  CAST(coalesce(l.ras,0) AS BIGINT) AS nothing_to_report, CAST(coalesce(l.promesses_retirees,0) AS BIGINT) AS promises_withdrawn,\n  CAST(coalesce(b.lots,0) AS BIGINT) AS bridge_batches, CAST(coalesce(b.appliques,0) AS BIGINT) AS applied,\n  CAST(coalesce(b.refuses,0) AS BIGINT) AS refused, CAST(coalesce(b.erreurs_lua,0) AS BIGINT) AS lua_errors,\n  round(coalesce(b.latence_moyenne,0),2) AS bridge_latency\nFROM games g\nLEFT JOIN audit_llm l ON CAST(l.game_id AS VARCHAR)=g.game_id\nLEFT JOIN audit_pont b ON CAST(b.game_id AS VARCHAR)=g.game_id\nLEFT JOIN audit_performance p ON CAST(p.game_id AS VARCHAR)=g.game_id\nWHERE g.game_id IN (${game:sqlstring}) ORDER BY g.game_id DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "type": "barchart",
+      "title": "Audit findings per game by severity",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game,\n  CAST(count(*) FILTER (WHERE gravite='haute') AS BIGINT) AS haute,\n  CAST(count(*) FILTER (WHERE gravite='moyenne') AS BIGINT) AS moyenne,\n  CAST(count(*) FILTER (WHERE gravite NOT IN ('haute','moyenne') OR gravite IS NULL) AS BIGINT) AS info\nFROM audit_constat WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id ORDER BY game_id",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {}
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "haute"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "moyenne"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "info"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xField": "game",
+        "stacking": "normal",
+        "orientation": "auto",
+        "showValue": "never"
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Audit findings by code",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT code, gravite AS severity, CAST(count(*) AS BIGINT) AS n, CAST(count(DISTINCT game_id) AS BIGINT) AS games\nFROM audit_constat WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY code, gravite\nORDER BY CASE gravite WHEN 'haute' THEN 0 WHEN 'moyenne' THEN 1 ELSE 2 END, n DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Audit findings (detail, 500 first)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, round(t/600.0,1) AS minute, gravite AS severity, code, text\nFROM audit_constat WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring})\nORDER BY CASE gravite WHEN 'haute' THEN 0 WHEN 'moyenne' THEN 1 ELSE 2 END, game_id, t LIMIT 500",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "LLM calls by type",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT type, CAST(sum(n) AS BIGINT) AS calls, CAST(max(premier_texte_max) AS BIGINT) AS first_text_max,\n  CAST(median(premier_texte_median) AS BIGINT) AS first_text_median, CAST(median(jetons_entree_median) AS BIGINT) AS input_tokens_median,\n  CAST(median(jetons_prompt_median) AS BIGINT) AS prompt_tokens_median\nFROM audit_appel WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type ORDER BY calls DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "type": "barchart",
+      "title": "Levers applied vs refused, by type",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT type, CAST(count(*) FILTER (WHERE ok) AS BIGINT) AS applied, CAST(count(*) FILTER (WHERE NOT ok) AS BIGINT) AS refused\nFROM audit_levier WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type ORDER BY type",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {}
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "refused"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "applied"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xField": "type",
+        "stacking": "normal",
+        "orientation": "auto",
+        "showValue": "auto"
+      }
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Refused levers by reason",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT type, coalesce(raison,'(none)') AS reason, CAST(count(*) AS BIGINT) AS n\nFROM audit_levier WHERE NOT ok AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type, raison ORDER BY n DESC LIMIT 50",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Decisions by type and value",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT type, valeur AS value, CAST(count(*) AS BIGINT) AS n, CAST(count(DISTINCT game_id) AS BIGINT) AS games\nFROM audit_decision WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type, valeur ORDER BY type, n DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "ACU losses",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, round(t/600.0,1) AS minute, ia AS army, nom AS name, blueprint, zone, detection,\n  pv_pourcent AS hp_pct, valeur_perte AS lost_value, bilan AS balance, cout_ameliorations AS upgrades_cost,\n  ennemis_proches AS enemies_near, critique AS critical, poussee AS pushed\nFROM audit_mort WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY game_id, t",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Order gaps (audit_creux) per game",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 52,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, CAST(count(*) AS BIGINT) AS gaps, round(sum(duree)/60.0,1) AS total_gap_min,\n  round(max(duree)/60.0,1) AS longest_gap_min, CAST(sum(pertes_nous) AS BIGINT) AS our_losses, CAST(sum(pertes_adversaire) AS BIGINT) AS enemy_losses\nFROM audit_creux WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id ORDER BY game_id",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Orders by type (audit_ordre)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 52,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT type, CAST(count(*) AS BIGINT) AS n, CAST(count(*) FILTER (WHERE faible) AS BIGINT) AS weak,\n  round(avg(ennemis60s),1) AS enemies_60s_avg, round(avg(ennemis120s),1) AS enemies_120s_avg,\n  CAST(sum(pertes_nous) AS BIGINT) AS our_losses, CAST(sum(pertes_adversaire) AS BIGINT) AS enemy_losses\nFROM audit_ordre WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type ORDER BY n DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 12,
+      "type": "trend",
+      "title": "Own vs real enemy units per minute (all categories, summed over armies)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT 'own ' || CAST(game_id AS VARCHAR) AS series, CAST(p_t/600.0 AS DOUBLE) AS minute, CAST(sum(nous) AS DOUBLE) AS units\nFROM audit_force WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id, p_t\nUNION ALL\nSELECT 'enemy ' || CAST(game_id AS VARCHAR), CAST(p_t/600.0 AS DOUBLE), CAST(sum(ennemis_reels) AS DOUBLE)\nFROM audit_force WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id, p_t ORDER BY series, minute",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ]
+        }
+      },
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "series"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
+        }
+      ],
+      "description": "Pick one or two games: one pair of lines per game. Several armies are summed."
+    }
+  ]
+}
