@@ -554,6 +554,239 @@
         }
       ],
       "description": "Pick one or two games: one pair of lines per game. Several armies are summed."
+    },
+    {
+      "id": 13,
+      "type": "trend",
+      "title": "POI markers per army over time (llmc_log)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 70,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) || ' army ' || CAST(army AS VARCHAR) AS series, CAST(t_s/60.0 AS DOUBLE) AS minute, CAST(value AS DOUBLE) AS markers\nFROM llmc_log WHERE kind='poi_markers_change' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY series, t_s",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "showPoints": "never",
+            "lineInterpolation": "stepAfter"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ]
+        }
+      },
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "series"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
+        }
+      ],
+      "description": "Marker count of each army after each change (previous -> value). Time = the t_s written in the log line (game seconds)."
+    },
+    {
+      "id": 14,
+      "type": "trend",
+      "title": "POI markers received per army (llmc_log)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 70,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) || ' army ' || CAST(army AS VARCHAR) AS series, CAST(t_s/60.0 AS DOUBLE) AS minute, CAST(value AS DOUBLE) AS received\nFROM llmc_log WHERE kind='poi_markers_received' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY series, t_s",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "showPoints": "never",
+            "lineInterpolation": "stepAfter"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ]
+        }
+      },
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "series"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "table",
+      "title": "POI markers and ACU labels per game (llmc_log)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 79,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game,\n  CAST(count(*) FILTER (WHERE kind='poi_markers_received') AS BIGINT) AS poi_received_lines,\n  CAST(max(value) FILTER (WHERE kind='poi_markers_received') AS BIGINT) AS max_received,\n  CAST(max(value) FILTER (WHERE kind='poi_visible') AS BIGINT) AS poi_visible_first,\n  CAST(count(*) FILTER (WHERE kind='acu_label_drawn') AS BIGINT) AS acu_labels_drawn,\n  CAST(count(*) FILTER (WHERE kind='acu_label_visible') AS BIGINT) AS acu_visible_drawn,\n  CAST(count(*) FILTER (WHERE kind='acu_label_probe_missing') AS BIGINT) AS acu_probes_missing,\n  CAST(count(*) FILTER (WHERE kind='acu_label_active') AS BIGINT) AS onframe_active,\n  CAST(count(*) FILTER (WHERE kind='phase_imposed') AS BIGINT) AS phases_imposed,\n  CAST(count(*) FILTER (WHERE kind='other') AS BIGINT) AS other_lines\nFROM llmc_log WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id ORDER BY game_id",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 16,
+      "type": "table",
+      "title": "ACU labels: model per ACU id (llmc_log)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 86,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, text AS model, value AS acu_id,\n  CAST(count(*) FILTER (WHERE kind='acu_label_model') AS BIGINT) AS announced\nFROM llmc_log WHERE kind='acu_label_model' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY ALL ORDER BY game, acu_id",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 17,
+      "type": "table",
+      "title": "ACU label probes with no label (llmc_log)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 86,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, game_s AS game_s, previous AS probe, text AS model, value AS acu_id\nFROM llmc_log WHERE kind='acu_label_probe_missing' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY game_id, game_s, previous LIMIT 200",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }
