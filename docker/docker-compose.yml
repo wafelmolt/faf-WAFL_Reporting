@@ -1,4 +1,5 @@
 # Nothing to install on the host except Docker.
+# SELinux hosts (Fedora, Bazzite): set WAFL_RO=ro,z and WAFL_RW=rw,z so containers may read the bind mounts (relabels them: use dedicated folders).
 #   WAFL_OUT=/abs/path/to/output_dir docker compose up -d      (up: db-init runs, then Grafana)
 #   docker compose down                                        (down: the volume keeps the Grafana state)
 # db-init (Liquibase) replays docker/db-init/changelog.sql (copied into its image) into wafl.duckdb at every start.
@@ -25,12 +26,12 @@ services:
       WAFL_ENABLE_PLUGINS: ${WAFL_ENABLE_PLUGINS:-} # e.g. audit (needs /plugins/audit.wasm)
       WAFL_BRIDGE_LOG: /in/bridge.log
     volumes:
-      - ${WAFL_GAME_LOGS:?folder of game_<id>.log}:/in/games:ro
-      - ${WAFL_MEMLOGS:?folder of fa-mem-<id>.log (scripts/fa-mem.sh)}:/in/mem:ro
-      - ${WAFL_AUDITS:?folder of audit-<id>.xml}:/in/audit:ro
+      - ${WAFL_GAME_LOGS:?folder of game_<id>.log}:/in/games:${WAFL_RO:-ro}
+      - ${WAFL_MEMLOGS:?folder of fa-mem-<id>.log (scripts/fa-mem.sh)}:/in/mem:${WAFL_RO:-ro}
+      - ${WAFL_AUDITS:?folder of audit-<id>.xml}:/in/audit:${WAFL_RO:-ro}
       - ${WAFL_BRIDGE_LOG:-/dev/null}:/in/bridge.log:ro # optional: the LLM Commander bridge journal, read by plugins such as audit
-      - ${WAFL_PLUGINS:-./plugins}:/plugins:ro # plugins folder (<name>.wasm); a wafl_parsers.wasm here overrides the built-in parsers
-      - ${WAFL_OUT:?set WAFL_OUT to the output folder}:/out
+      - ${WAFL_PLUGINS:-./plugins}:/plugins:${WAFL_RO:-ro} # plugins folder (<name>.wasm); a wafl_parsers.wasm here overrides the built-in parsers
+      - ${WAFL_OUT:?set WAFL_OUT to the output folder}:/out:${WAFL_RW:-rw}
   db-init:
     build: ./db-init
     # Liquibase cannot track its own tables on DuckDB (it does not find DATABASECHANGELOG again on the 2nd run),
@@ -45,7 +46,7 @@ services:
     user: root
     volumes:
       - db:/data
-      - ${WAFL_OUT:?set WAFL_OUT to the output_dir of wafl-reporting}:/parquet:ro
+      - ${WAFL_OUT:?set WAFL_OUT to the output_dir of wafl-reporting}:/parquet:${WAFL_RO:-ro}
   # Optional MCP server for Grafana (read-only), for an MCP client running on this machine:
   #   GRAFANA_SERVICE_ACCOUNT_TOKEN=... docker compose --profile mcp up -d
   # Endpoint http://127.0.0.1:8000/mcp (streamable HTTP), bound to the loopback only.
@@ -77,7 +78,7 @@ services:
         target: /etc/grafana/provisioning/datasources/wafl.yaml
     volumes:
       - db:/data # read-write: the DuckDB plugin opens the file read-write (it only holds views, rebuilt by db-init)
-      - ${WAFL_OUT:?set WAFL_OUT to the output_dir of wafl-reporting}:/parquet:ro
+      - ${WAFL_OUT:?set WAFL_OUT to the output_dir of wafl-reporting}:/parquet:${WAFL_RO:-ro}
       - grafana-data:/var/lib/grafana
 configs:
   # inline, so the stack also works when pasted into Portainer (no relative bind mounts)
