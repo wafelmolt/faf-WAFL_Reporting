@@ -589,6 +589,38 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Memory trend per group (meta.json group_label)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 53,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "SELECT group_label, games, round(slope_mb_per_min,1) AS slope_mb_per_min, round(a,1) AS a, round(b,1) AS b, round(r2,3) AS r2, max_addr32_mb FROM mem_trend_fit_by_group ORDER BY group_label",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }

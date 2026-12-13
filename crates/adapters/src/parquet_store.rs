@@ -168,6 +168,7 @@ impl SeriesStore for ParquetStore {
                     opt([g.exclude_reason.as_deref()].into_iter()),
                     true,
                 ),
+                ("group_label", opt([g.group_label.as_deref()].into_iter()), true),
             ],
         )
     }
