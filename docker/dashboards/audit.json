@@ -898,6 +898,38 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "ACU death trace: last 60 s (audit_trace)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 121,
+        "w": 24,
+        "h": 14
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, p_ia AS army, p_nom AS name, round(p_t/600.0,1) AS death_minute, round(t/60.0,2) AS minute,\n  pv_pourcent AS hp_pct, ordre AS head_order, appelants AS m28_callers\nFROM audit_trace WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY game_id, p_t, p_ia, t",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }
