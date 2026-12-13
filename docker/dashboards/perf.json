@@ -458,7 +458,7 @@
     {
       "id": 8,
       "type": "table",
-      "title": "Cohort comparison (meta group_label)",
+      "title": "Lua warnings and errors by type (lua_errors)",
       "datasource": {
         "type": "motherduck-duckdb-datasource",
         "uid": "wafl-duckdb"
@@ -466,6 +466,143 @@
       "gridPos": {
         "x": 0,
         "y": 37,
+        "w": 24,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, level, signature, CAST(sum(count) AS BIGINT) AS occurrences,\n  CAST(min(game_minute) AS BIGINT) AS first_minute, CAST(max(game_minute) AS BIGINT) AS last_minute\nFROM lua_errors WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY ALL ORDER BY occurrences DESC LIMIT 200",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "warning:/error: headlines of the game log, numbers and addresses normalised. Stack frames and 'Invalid args to yield' (see log_events) are left out; beyond 200 signatures per game the rest is '(other)'."
+    },
+    {
+      "id": 9,
+      "type": "trend",
+      "title": "Lua warnings and errors per game minute (lua_errors)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, CAST(game_minute AS DOUBLE) AS minute, CAST(sum(count) AS DOUBLE) AS lines\nFROM lua_errors WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY ALL ORDER BY game, minute",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ]
+        }
+      },
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "game"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "barchart",
+      "title": "Lua warnings and errors per game (lua_errors)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 48,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, CAST(sum(count) FILTER (WHERE level='warning') AS BIGINT) AS warnings,\n  CAST(sum(count) FILTER (WHERE level='error') AS BIGINT) AS errors\nFROM lua_errors WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id ORDER BY game_id",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {
+        "xField": "game",
+        "stacking": "normal",
+        "orientation": "auto",
+        "showValue": "never"
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Cohort comparison (meta group_label)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 57,
         "w": 24,
         "h": 6
       },

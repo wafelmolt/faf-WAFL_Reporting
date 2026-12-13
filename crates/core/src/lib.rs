@@ -98,6 +98,8 @@ pub enum Kind {
     Audit = 2,
     /// `[WAFL LLM]` lines of the game log -> table `llmc_log`.
     LlmcLog = 3,
+    /// `warning:`/`error:` lines of the game log grouped by normalised signature -> table `lua_errors`.
+    LuaErrors = 4,
 }
 
 // ---- ports ----
@@ -111,6 +113,10 @@ pub trait LogParser {
     /// `[WAFL LLM]` lines of the game log (POI markers, ACU labels, imposed phases...) as tables. A parser module that
     /// predates this kind yields nothing.
     fn parse_llmc_log(&self, _text: &str) -> Result<Vec<Table>> {
+        Ok(vec![])
+    }
+    /// `warning:` / `error:` lines of the game log counted per game minute and normalised signature.
+    fn parse_lua_errors(&self, _text: &str) -> Result<Vec<Table>> {
         Ok(vec![])
     }
 }
@@ -198,6 +204,7 @@ pub fn ingest_game(
     if let Some(t) = get(&format!("game_{id}.log"))? {
         (series.speed, series.events) = parser.parse_gamelog(&t)?;
         series.extra = parser.parse_llmc_log(&t)?;
+        series.extra.extend(parser.parse_lua_errors(&t)?);
     }
     if let Some(t) = get(&format!("audit-{id}.xml"))? {
         series.audit = parser.parse_audit(&t)?;
