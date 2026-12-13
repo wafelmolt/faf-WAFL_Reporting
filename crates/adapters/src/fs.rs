@@ -112,3 +112,68 @@ impl GameSource for LayoutSource {
         ))
     }
 }
+
+/// Wraps a source so that games without a `meta.json` in the (often read-only) input get one in a writable `meta_dir`
+/// (`<meta_dir>/<id>.json`). Priority: the source's own `meta.json`, then `<meta_dir>/<id>.json`. A file that exists is
+/// never overwritten (hand-written ones stay), `exclude_reason` is never generated, `player` comes from the config.
+pub struct MetaSource<S> {
+    pub inner: S,
+    pub meta_dir: PathBuf,
+    pub player: Option<String>,
+}
+
+impl<S> MetaSource<S> {
+    fn file(&self, id: &str) -> Result<PathBuf> {
+        anyhow::ensure!(
+            id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'),
+            "bad game id"
+        );
+        Ok(self.meta_dir.join(format!("{id}.json")))
+    }
+}
+
+impl<S: GameSource> GameSource for MetaSource<S> {
+    fn game_ids(&self) -> Result<Vec<String>> {
+        self.inner.game_ids()
+    }
+
+    fn read(&self, game_id: &str, file: &str) -> Result<Option<String>> {
+        if file == wafl_core::META {
+            if let Some(t) = self.inner.read(game_id, file)? {
+                return Ok(Some(t));
+            }
+            return match std::fs::read(self.file(game_id)?) {
+                Ok(b) => Ok(Some(String::from_utf8_lossy(&b).into_owned())),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                Err(e) => Err(e.into()),
+            };
+        }
+        self.inner.read(game_id, file)
+    }
+
+    fn idle_secs(&self, game_id: &str) -> Result<Option<u64>> {
+        self.inner.idle_secs(game_id)
+    }
+
+    fn complete_meta(&self, game_id: &str, mut meta: wafl_core::Meta) -> Result<wafl_core::Meta> {
+        meta.player = meta.player.or_else(|| self.player.clone());
+        let p = self.file(game_id)?;
+        std::fs::create_dir_all(&self.meta_dir)?;
+        // create_new: a file written meanwhile (by hand) wins
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&p)
+        {
+            Ok(mut f) => {
+                use std::io::Write;
+                f.write_all(serde_json::to_string_pretty(&meta)?.as_bytes())?;
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => {
+                return Err(anyhow::Error::new(e).context(format!("write {}", p.display())));
+            }
+        }
+        Ok(meta)
+    }
+}

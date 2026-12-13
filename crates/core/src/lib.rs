@@ -112,6 +112,12 @@ pub trait GameSource {
     fn read(&self, game_id: &str, file: &str) -> Result<Option<String>>;
     /// Seconds since the game's files were last written (`None` if it has none).
     fn idle_secs(&self, game_id: &str) -> Result<Option<u64>>;
+    /// Called when the game has no `meta.json`: `meta` holds what was inferred from the logs. An adapter may fill
+    /// more fields (e.g. `player` from its config) and persist the result, but must never overwrite an existing
+    /// file. The returned value is what the game is ingested with. Default: keep as is, persist nothing.
+    fn complete_meta(&self, _game_id: &str, meta: Meta) -> Result<Meta> {
+        Ok(meta)
+    }
 }
 
 /// Driven port: where series go.
@@ -185,9 +191,21 @@ pub fn ingest_game(
     if let Some(t) = get(&format!("audit-{id}.xml"))? {
         series.audit = parser.parse_audit(&t)?;
     }
+    let inferred = infer_group_label(&src.read(id, &format!("game_{id}.log"))?.unwrap_or_default());
     let meta: Meta = match get(META)? {
-        Some(t) => serde_json::from_str(&t)?,
-        None => Meta::default(),
+        // a hand-written file is never touched; a missing label is only inferred for this ingestion
+        Some(t) => {
+            let mut m: Meta = serde_json::from_str(&t)?;
+            m.group_label = m.group_label.or(inferred);
+            m
+        }
+        None => src.complete_meta(
+            id,
+            Meta {
+                group_label: inferred,
+                ..Meta::default()
+            },
+        )?,
     };
     let host: Option<Host> = match get(HW)? {
         Some(t) => Some(serde_json::from_str(&t)?),
@@ -206,6 +224,31 @@ pub fn ingest_game(
     }
     store.write_game(&game, &series)?;
     Ok(game)
+}
+
+/// Cohort label deduced from the mod list of the game log, with the convention of the hand-written `meta.json`:
+/// `without LLMC` (mod absent), `LLMC 0.X` (uid ending `cv0-X-Y`), `LLMC <= v14` (old integer numbering, uid
+/// ending `cvN`). `None` when the log has no mod list. Cohorts like `config tests` stay manual.
+pub fn infer_group_label(game_log: &str) -> Option<String> {
+    if !game_log.contains("Active ") && !game_log.contains("AddSearchPath") {
+        return None;
+    }
+    let line = game_log
+        .lines()
+        .find(|l| l.contains("[WAFL] LLM Commander") && l.contains("-wafl-"));
+    let Some(line) = line else {
+        return Some("without LLMC".into());
+    };
+    let tail = line.split("-wafl-").nth(1)?;
+    let ver = tail.split(')').next()?.split("cv").nth(1)?;
+    let parts: Vec<&str> = ver.split('-').collect();
+    match parts.as_slice() {
+        ["0", minor, ..] if minor.chars().all(|c| c.is_ascii_digit()) => {
+            Some(format!("LLMC 0.{minor}"))
+        }
+        [n] if n.chars().all(|c| c.is_ascii_digit()) => Some("LLMC <= v14".into()),
+        _ => None,
+    }
 }
 
 pub fn host_json(h: &Host) -> Result<String> {
@@ -239,6 +282,23 @@ pub fn ingest_new(
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    #[test]
+    fn group_label_from_mod_list() {
+        let l = |uid: &str| {
+            format!(
+                "info: Active mods:\ninfo:         \"[WAFL] LLM Commander\"  v0.3 (4e8d1c72-a913-wafl-5b06-7f2e9d3c{uid}) by W\n"
+            )
+        };
+        assert_eq!(infer_group_label(&l("v0-3-0")).as_deref(), Some("LLMC 0.3"));
+        assert_eq!(infer_group_label(&l("v14")).as_deref(), Some("LLMC <= v14"));
+        assert_eq!(
+            infer_group_label("info: Active mods:\ninfo: \"[WAFL] Perf\" v6 (x-wafl-y)\n")
+                .as_deref(),
+            Some("without LLMC")
+        );
+        assert_eq!(infer_group_label("nothing"), None);
+    }
 
     struct Src;
     impl GameSource for Src {
