@@ -46,6 +46,9 @@ pub struct Host {
 pub struct Meta {
     pub player: Option<String>,
     pub exclude_reason: Option<String>,
+    /// Free label used to compare games in trends (e.g. `LLMC 0.3`, `without LLMC`).
+    #[serde(default)]
+    pub group_label: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -55,6 +58,8 @@ pub struct Game {
     pub player: Option<String>,
     pub host_pc: Option<String>,
     pub exclude_reason: Option<String>,
+    #[serde(default)]
+    pub group_label: Option<String>,
 }
 
 /// One typed value of a generic table row.
@@ -194,6 +199,7 @@ pub fn ingest_game(
         player: meta.player,
         host_pc: host.as_ref().map(|h| h.host_pc.clone()),
         exclude_reason: meta.exclude_reason,
+        group_label: meta.group_label,
     };
     if let Some(h) = &host {
         store.write_host(h)?;

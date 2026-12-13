@@ -6,7 +6,7 @@
 
 --changeset wafl:stub-games runAlways:true
 -- empty typed placeholder so dashboards work before the first game; replaced just below once Parquet files exist
-CREATE OR REPLACE VIEW games AS SELECT CAST(NULL AS VARCHAR) AS game_id, CAST(NULL AS UINTEGER) AS duration_game_s, CAST(NULL AS VARCHAR) AS player, CAST(NULL AS VARCHAR) AS host_pc, CAST(NULL AS VARCHAR) AS exclude_reason WHERE false;
+CREATE OR REPLACE VIEW games AS SELECT CAST(NULL AS VARCHAR) AS game_id, CAST(NULL AS UINTEGER) AS duration_game_s, CAST(NULL AS VARCHAR) AS player, CAST(NULL AS VARCHAR) AS host_pc, CAST(NULL AS VARCHAR) AS exclude_reason, CAST(NULL AS VARCHAR) AS group_label WHERE false;
 
 --changeset wafl:view-games runAlways:true failOnError:false
 CREATE OR REPLACE VIEW games AS SELECT * FROM read_parquet('/parquet/games/*.parquet', hive_partitioning=true, union_by_name=true);
@@ -91,7 +91,7 @@ CREATE OR REPLACE VIEW audit_pont AS SELECT * FROM read_parquet('/parquet/audit_
 CREATE OR REPLACE VIEW audit_vu AS SELECT * FROM read_parquet('/parquet/audit_vu/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
 --changeset wafl:view-mem_by_game runAlways:true failOnError:false
-CREATE OR REPLACE VIEW mem_by_game AS SELECT m.*, g.player, g.host_pc, g.exclude_reason IS NOT NULL AS excluded
+CREATE OR REPLACE VIEW mem_by_game AS SELECT m.*, g.player, g.host_pc, g.exclude_reason IS NOT NULL AS excluded, coalesce(g.group_label, 'unlabeled') AS group_label
   FROM mem_samples m JOIN games g ON g.game_id = CAST(m.game_id AS VARCHAR);
 
 --changeset wafl:view-mem_game_time runAlways:true failOnError:false
@@ -120,6 +120,18 @@ CREATE OR REPLACE VIEW mem_trend_fit_by_game AS
   SELECT game_id, count(*) AS samples, regr_intercept(addr32_mb, ln(game_min)) AS a,
          regr_slope(addr32_mb, ln(game_min)) AS b, regr_r2(addr32_mb, ln(game_min)) AS r2
   FROM mem_game_time WHERE NOT excluded AND game_min >= 1 GROUP BY game_id HAVING count(*) >= 5;
+
+--changeset wafl:view-mem_trend_fit_by_group runAlways:true failOnError:false
+-- Per cohort (meta.json group_label): log fit, plus the linear slope (MB/min) over game minutes >= 10
+-- (the former wafl_regression.py figure) and the maximum.
+CREATE OR REPLACE VIEW mem_trend_fit_by_group AS
+  SELECT group_label, count(DISTINCT game_id) AS games,
+         regr_intercept(addr32_mb, ln(game_min)) FILTER (WHERE game_min >= 1) AS a,
+         regr_slope(addr32_mb, ln(game_min)) FILTER (WHERE game_min >= 1) AS b,
+         regr_r2(addr32_mb, ln(game_min)) FILTER (WHERE game_min >= 1) AS r2,
+         regr_slope(addr32_mb, game_min) FILTER (WHERE game_min >= 10) AS slope_mb_per_min,
+         max(addr32_mb) AS max_addr32_mb
+  FROM mem_game_time WHERE NOT excluded GROUP BY group_label;
 
 --changeset wafl:view-mem_trend_curve runAlways:true failOnError:false
 CREATE OR REPLACE VIEW mem_trend_curve AS

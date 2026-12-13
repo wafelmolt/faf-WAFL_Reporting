@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- `group_label` in `meta.json` and `games`; view `mem_trend_fit_by_group` (log fit, linear slope from minute 10, max per cohort) and dashboard table.
+- Port of `wafl_regression.py` grouping (fits per cohort) into DuckDB views.
 - Memory trend: views `mem_game_time` (samples on game time), `mem_trend_fit` / `mem_trend_fit_by_game` (log model, R², minutes to the 3800 MB ceiling) and `mem_trend_curve`; two dashboard panels.
 - Fix: game log heap `Heap: 1.125G` was parsed as 0 (only the `M` suffix was handled); `K`/`M`/`G` now supported. Re-ingest games to refresh `sim_speed`.
 - Versioned plugin contract ABI 1.0 (`contract/plugin-abi/`): JSON Schemas, `vendor`/`provides`/`abi` in `meta`, host-supplied `now`, error codes with a per-plugin registry, per-plugin and global limits, `plugin-check` conformance command. Breaking for plugins of #19 (`meta` fields, registry).
