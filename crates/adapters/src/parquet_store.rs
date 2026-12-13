@@ -181,6 +181,11 @@ impl SeriesStore for ParquetStore {
                     opt([g.group_label.as_deref()].into_iter()),
                     true,
                 ),
+                (
+                    "log_bytes",
+                    Arc::new(UInt64Array::from_iter([g.log_bytes])),
+                    true,
+                ),
             ],
         )
     }

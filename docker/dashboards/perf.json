@@ -65,7 +65,7 @@
             "type": "motherduck-duckdb-datasource",
             "uid": "wafl-duckdb"
           },
-          "rawSql": "\nSELECT s.game_id AS game, coalesce(g.group_label,'unlabeled') AS cohort, round(g.duration_game_s/60.0,1) AS duration_min,\n  round(sum(s.speed*s.real_s)/NULLIF(sum(s.real_s),0),3) AS avg_speed,\n  round(min(s.speed) FILTER (WHERE s.game_min >= 1),2) AS worst_minute_speed,\n  CAST(count(*) FILTER (WHERE s.speed < 0.8) AS BIGINT) AS minutes_below_0_8,\n  CAST(count(*) FILTER (WHERE s.speed < 0.5) AS BIGINT) AS minutes_below_0_5,\n  CAST(max(s.heap_mb) AS BIGINT) AS max_lua_heap_mb,\n  round(regr_slope(s.heap_mb, s.game_min) FILTER (WHERE s.game_min >= 10),2) AS heap_growth_mb_per_min,\n  CAST(coalesce(max(e.n),0) AS BIGINT) AS invalid_yield\nFROM sim_speed_minute s\nJOIN games g ON g.game_id = s.game_id\nLEFT JOIN (SELECT CAST(game_id AS VARCHAR) AS game_id, sum(count) AS n FROM log_events WHERE category='invalid_yield' GROUP BY 1) e ON e.game_id = s.game_id\nWHERE s.game_id IN (${game:sqlstring}) GROUP BY ALL ORDER BY s.game_id DESC",
+          "rawSql": "\nSELECT s.game_id AS game, coalesce(g.group_label,'unlabeled') AS cohort, round(g.duration_game_s/60.0,1) AS duration_min,\n  round(sum(s.speed*s.real_s)/NULLIF(sum(s.real_s),0),3) AS avg_speed,\n  round(min(s.speed) FILTER (WHERE s.game_min >= 1),2) AS worst_minute_speed,\n  CAST(count(*) FILTER (WHERE s.speed < 0.8) AS BIGINT) AS minutes_below_0_8,\n  CAST(count(*) FILTER (WHERE s.speed < 0.5) AS BIGINT) AS minutes_below_0_5,\n  CAST(max(s.heap_mb) AS BIGINT) AS max_lua_heap_mb,\n  round(regr_slope(s.heap_mb, s.game_min) FILTER (WHERE s.game_min >= 10),2) AS heap_growth_mb_per_min,\n  CAST(coalesce(max(e.n),0) AS BIGINT) AS invalid_yield,\n  round(max(g.log_bytes)/1048576.0,1) AS game_log_mb\nFROM sim_speed_minute s\nJOIN games g ON g.game_id = s.game_id\nLEFT JOIN (SELECT CAST(game_id AS VARCHAR) AS game_id, sum(count) AS n FROM log_events WHERE category='invalid_yield' GROUP BY 1) e ON e.game_id = s.game_id\nWHERE s.game_id IN (${game:sqlstring}) GROUP BY ALL ORDER BY s.game_id DESC",
           "format": 1,
           "editorMode": "code"
         }
@@ -79,6 +79,66 @@
     },
     {
       "id": 2,
+      "type": "barchart",
+      "title": "Game log size per game (MB, red above 20)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT game_id AS game, round(log_bytes/1048576.0,1) AS game_log_mb FROM games\nWHERE log_bytes IS NOT NULL AND game_id IN (${game:sqlstring}) ORDER BY game_id",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {},
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 10
+              },
+              {
+                "color": "red",
+                "value": 20
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "game",
+        "orientation": "auto",
+        "showValue": "auto"
+      },
+      "description": "Size of game_<id>.log. A usual game is ~5 MB; a Lua error flood gave 127 MB. Orange from 10 MB, red from 20 MB."
+    },
+    {
+      "id": 3,
       "type": "trend",
       "title": "Sim speed per game minute (game s / real s)",
       "datasource": {
@@ -87,7 +147,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 9,
+        "y": 16,
         "w": 12,
         "h": 10
       },
@@ -145,7 +205,7 @@
       ]
     },
     {
-      "id": 3,
+      "id": 4,
       "type": "trend",
       "title": "Lua heap per game minute (MB)",
       "datasource": {
@@ -154,7 +214,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 9,
+        "y": 16,
         "w": 12,
         "h": 10
       },
@@ -225,7 +285,7 @@
       ]
     },
     {
-      "id": 4,
+      "id": 5,
       "type": "barchart",
       "title": "Real time spent per speed band (minutes)",
       "datasource": {
@@ -234,7 +294,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 19,
+        "y": 26,
         "w": 12,
         "h": 9
       },
@@ -325,7 +385,7 @@
       }
     },
     {
-      "id": 5,
+      "id": 6,
       "type": "table",
       "title": "Slowest game minutes (speed below 0.8)",
       "datasource": {
@@ -334,7 +394,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 19,
+        "y": 26,
         "w": 12,
         "h": 9
       },
@@ -357,7 +417,7 @@
       "options": {}
     },
     {
-      "id": 6,
+      "id": 7,
       "type": "trend",
       "title": "Log events per game minute",
       "datasource": {
@@ -366,7 +426,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 28,
+        "y": 35,
         "w": 12,
         "h": 9
       },
@@ -424,7 +484,7 @@
       ]
     },
     {
-      "id": 7,
+      "id": 8,
       "type": "table",
       "title": "Log events per game",
       "datasource": {
@@ -433,7 +493,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 28,
+        "y": 35,
         "w": 12,
         "h": 9
       },
@@ -456,7 +516,7 @@
       "options": {}
     },
     {
-      "id": 8,
+      "id": 9,
       "type": "table",
       "title": "Lua warnings and errors by type (lua_errors)",
       "datasource": {
@@ -465,7 +525,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 37,
+        "y": 44,
         "w": 24,
         "h": 11
       },

@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- `games.log_bytes` (size of `game_<id>.log`) and a perf dashboard panel with a 20 MB warning threshold (a Lua error flood gave a 127 MB log instead of ~5 MB); the log is now read once per game. Re-ingest games to fill the column.
 - Table/view `lua_errors` (game minute, level, normalised signature, count): the `warning:`/`error:` headlines of the game log, numbers and addresses normalised, stack frames and `Invalid args to yield` left out, at most 200 signatures per game (rest `(other)`). New parser kind `LuaErrors` (4); a module built before it yields no table. Perf dashboard: table, per-minute trend and per-game bar.
 - Audit dashboard: 5 panels over `llmc_log` (POI markers per army over time, markers received, per-game POI/ACU-label summary, ACU label models, probes without a label).
 - Table/view `llmc_log`: the `[WAFL LLM]` lines of the game log (POI marker counts per army and visible markers, ACU label ids/models/probes/drawing, imposed phases; unknown lines as kind `other`). New parser kind `LlmcLog` (3) in the parsers module; a module built before it yields no table. Re-ingest games (delete `games/<id>.parquet`) to fill it.
