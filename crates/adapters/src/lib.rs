@@ -9,7 +9,7 @@ mod wasm;
 
 pub use config::Config;
 pub use conformance::{Check, check_plugin};
-pub use fs::{FsSource, LayoutSource};
+pub use fs::{FsSource, LayoutSource, MetaSource};
 pub use parquet_store::ParquetStore;
 pub use plugin::{Budget, GlobalLimits, Limits, PluginLimits, WasmPlugin, load_plugins};
 pub use probe::SysProbe;

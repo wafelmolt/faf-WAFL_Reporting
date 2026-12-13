@@ -27,6 +27,12 @@ pub struct Config {
     pub hw_json: Option<PathBuf>,
     #[serde(default)]
     pub bridge_log: Option<PathBuf>,
+    /// Where `<id>.json` meta files are read and generated (writable). Default: `<output_dir>/meta`.
+    #[serde(default)]
+    pub meta_dir: Option<PathBuf>,
+    /// `player` put in generated meta files (WAFL_PLAYER).
+    #[serde(default)]
+    pub player: Option<String>,
     /// Names of the plugins to enable (`<plugins_dir>/<name>.wasm`); `--plugins a,b` or `WAFL_ENABLE_PLUGINS=a,b`.
     #[serde(default)]
     pub plugins: Vec<String>,
@@ -77,6 +83,8 @@ impl Config {
             audit_dir: None,
             hw_json: None,
             bridge_log: None,
+            meta_dir: None,
+            player: None,
             plugins: vec![],
             plugin: PluginLimits::new(),
             plugin_global: GlobalLimits::default(),
@@ -90,7 +98,7 @@ impl Config {
     }
 
     /// Environment overrides (containers have no user config): WAFL_INPUT_DIR, WAFL_OUTPUT_DIR, WAFL_PARSERS_WASM, WAFL_PLUGINS_DIR,
-    /// WAFL_GAME_LOG_DIR, WAFL_MEMLOG_DIR, WAFL_AUDIT_DIR, WAFL_HW_JSON, WAFL_BRIDGE_LOG, WAFL_ENABLE_PLUGINS, WAFL_INTERVAL_S, WAFL_SETTLE_S.
+    /// WAFL_GAME_LOG_DIR, WAFL_MEMLOG_DIR, WAFL_AUDIT_DIR, WAFL_HW_JSON, WAFL_BRIDGE_LOG, WAFL_META_DIR, WAFL_PLAYER, WAFL_ENABLE_PLUGINS, WAFL_INTERVAL_S, WAFL_SETTLE_S.
     fn with_env(mut self) -> Self {
         let p = |k: &str| std::env::var_os(k).map(PathBuf::from);
         let n = |k: &str| std::env::var(k).ok()?.parse::<u64>().ok();
@@ -103,6 +111,8 @@ impl Config {
         self.audit_dir = p("WAFL_AUDIT_DIR").or(self.audit_dir);
         self.hw_json = p("WAFL_HW_JSON").or(self.hw_json);
         self.bridge_log = p("WAFL_BRIDGE_LOG").or(self.bridge_log);
+        self.meta_dir = p("WAFL_META_DIR").or(self.meta_dir);
+        self.player = std::env::var("WAFL_PLAYER").ok().or(self.player);
         if let Ok(v) = std::env::var("WAFL_ENABLE_PLUGINS") {
             self.plugins = v
                 .split(',')
@@ -122,6 +132,13 @@ impl Config {
             Some(d) => Ok(d.clone()),
             None => Ok(Self::path()?.with_file_name("plugins")),
         }
+    }
+
+    /// Meta folder: `meta_dir`, else `meta/` in the output folder.
+    pub fn meta_path(&self) -> PathBuf {
+        self.meta_dir
+            .clone()
+            .unwrap_or_else(|| self.output_dir.join("meta"))
     }
 
     pub fn wasm_path(&self) -> Result<PathBuf> {
