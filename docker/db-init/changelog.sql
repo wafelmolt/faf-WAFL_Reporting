@@ -133,6 +133,24 @@ CREATE OR REPLACE VIEW mem_trend_fit_by_group AS
          max(addr32_mb) AS max_addr32_mb
   FROM mem_game_time WHERE NOT excluded GROUP BY group_label;
 
+--changeset wafl:view-mem_report_by_game runAlways:true failOnError:false
+-- One row per non-excluded game (port of memlog_regression.py / wafl_regression.py tables), on GAME minutes:
+-- linear slope from minute 10, slope over the last 10 minutes, log fit with R², fit at 45/90/120 min and the
+-- minute the linear fit reaches the 3800 MB ceiling.
+CREATE OR REPLACE VIEW mem_report_by_game AS
+  WITH d AS (SELECT game_id, group_label, max(game_min) AS duration_min, max(addr32_mb) AS max_addr32_mb FROM mem_game_time WHERE NOT excluded GROUP BY game_id, group_label),
+  lin AS (SELECT m.game_id, regr_slope(addr32_mb, game_min) AS slope, regr_intercept(addr32_mb, game_min) AS icpt, regr_r2(addr32_mb, game_min) AS r2
+          FROM mem_game_time m WHERE NOT excluded AND game_min >= 10 GROUP BY m.game_id HAVING count(*) >= 4),
+  tail AS (SELECT m.game_id, regr_slope(addr32_mb, game_min) AS slope FROM mem_game_time m JOIN d USING (game_id)
+           WHERE NOT excluded AND game_min >= greatest(10, d.duration_min - 10) GROUP BY m.game_id HAVING count(*) >= 4),
+  lg AS (SELECT m.game_id, regr_intercept(addr32_mb, ln(game_min)) AS a, regr_slope(addr32_mb, ln(game_min)) AS b, regr_r2(addr32_mb, ln(game_min)) AS r2
+         FROM mem_game_time m WHERE NOT excluded AND game_min >= 10 GROUP BY m.game_id HAVING count(*) >= 8)
+  SELECT d.game_id, d.group_label, d.duration_min, d.max_addr32_mb,
+         lin.slope AS slope_mb_per_min, lin.r2 AS r2_lin, tail.slope AS tail_slope_mb_per_min,
+         lg.r2 AS r2_ln, lg.a + lg.b * ln(45) AS ln_fit_45, lg.a + lg.b * ln(90) AS ln_fit_90, lg.a + lg.b * ln(120) AS ln_fit_120,
+         CASE WHEN lin.slope > 0 THEN (3800 - lin.icpt) / lin.slope END AS ceiling_min
+  FROM d LEFT JOIN lin USING (game_id) LEFT JOIN tail USING (game_id) LEFT JOIN lg USING (game_id);
+
 --changeset wafl:view-mem_trend_curve runAlways:true failOnError:false
 CREATE OR REPLACE VIEW mem_trend_curve AS
   SELECT CAST(g.minute AS DOUBLE) AS minute, f.a + f.b * ln(g.minute) AS addr32_mb
