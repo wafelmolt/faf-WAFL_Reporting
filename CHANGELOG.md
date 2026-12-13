@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Dashboard `docker/dashboards/perf.json` (sim speed and Lua heap per game) and view `sim_speed_minute` (speed and Lua heap per game minute): per-game summary (average/worst speed, minutes below 0.8x and 0.5x, Lua heap growth, `Invalid args to yield`), speed and heap curves, real time per speed band, slowest minutes, log events, cohort comparison.
 - Fix `mem_trend_fit_by_group`: `ln()` of loading-phase game minutes (<= 0) raised "cannot take logarithm of a negative number" (the FILTER clause does not prevent evaluation).
 - CI also builds and publishes the `db-init` image (GHCR, same tags as the ingester) and the compose file pulls it, so view changes no longer need a local build. The GHCR package must be made public like the ingester one.
 - View `mem_report_by_game` + dashboard table: per-game linear slope, last-10-min slope, log fit R² and projections at 45/90/120 min, minutes to 3800 MB (port of `memlog_regression.py` / `wafl_regression.py` tables, on game minutes).

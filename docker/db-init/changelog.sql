@@ -39,6 +39,24 @@ CREATE OR REPLACE VIEW log_events AS SELECT CAST(NULL AS UINTEGER) AS game_minut
 --changeset wafl:view-log_events runAlways:true failOnError:false
 CREATE OR REPLACE VIEW log_events AS SELECT * FROM read_parquet('/parquet/log_events/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-sim_speed_minute runAlways:true
+-- empty typed placeholder so dashboards work before the first game
+CREATE OR REPLACE VIEW sim_speed_minute AS SELECT CAST(NULL AS VARCHAR) AS game_id, CAST(NULL AS INTEGER) AS game_min, CAST(NULL AS DOUBLE) AS speed, CAST(NULL AS BIGINT) AS real_s, CAST(NULL AS DOUBLE) AS heap_mb WHERE false;
+
+--changeset wafl:view-sim_speed_minute runAlways:true failOnError:false
+-- Sim speed per GAME minute (game seconds advanced / real seconds elapsed, summed over the ~10 s samples of the minute,
+-- so a pause counts as speed 0) and the Lua heap at the end of that minute. Per-sample speed is too coarse: samples are whole seconds.
+CREATE OR REPLACE VIEW sim_speed_minute AS
+WITH d AS (
+  SELECT game_id, t_game_s, heap_mb,
+    CAST(t_game_s AS BIGINT) - lag(CAST(t_game_s AS BIGINT)) OVER w AS dg,
+    CAST(t_session_s AS BIGINT) - lag(CAST(t_session_s AS BIGINT)) OVER w AS ds
+  FROM sim_speed WINDOW w AS (PARTITION BY game_id ORDER BY t_session_s)
+)
+SELECT CAST(game_id AS VARCHAR) AS game_id, CAST(t_game_s / 60 AS INTEGER) AS game_min,
+  CAST(sum(dg) AS DOUBLE) / NULLIF(sum(ds), 0) AS speed, CAST(sum(ds) AS BIGINT) AS real_s, CAST(max(heap_mb) AS DOUBLE) AS heap_mb
+FROM d WHERE ds > 0 GROUP BY ALL;
+
 --changeset wafl:view-audit_acu runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_acu AS SELECT * FROM read_parquet('/parquet/audit_acu/*/*.parquet', hive_partitioning=true, union_by_name=true);
 

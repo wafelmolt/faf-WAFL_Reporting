@@ -1,0 +1,492 @@
+{
+  "uid": "wafl-perf",
+  "title": "WAFL - Sim speed and Lua heap per game",
+  "tags": [
+    "wafl",
+    "reporting",
+    "perf"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "",
+  "templating": {
+    "list": [
+      {
+        "name": "game",
+        "label": "Games",
+        "type": "query",
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "wafl-duckdb"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": null,
+        "query": "SELECT game_id FROM games WHERE exclude_reason IS NULL ORDER BY game_id DESC LIMIT 20",
+        "definition": "games",
+        "refresh": 2,
+        "sort": 0,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Performance per game",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT s.game_id AS game, coalesce(g.group_label,'unlabeled') AS cohort, round(g.duration_game_s/60.0,1) AS duration_min,\n  round(sum(s.speed*s.real_s)/NULLIF(sum(s.real_s),0),3) AS avg_speed,\n  round(min(s.speed) FILTER (WHERE s.game_min >= 1),2) AS worst_minute_speed,\n  CAST(count(*) FILTER (WHERE s.speed < 0.8) AS BIGINT) AS minutes_below_0_8,\n  CAST(count(*) FILTER (WHERE s.speed < 0.5) AS BIGINT) AS minutes_below_0_5,\n  CAST(max(s.heap_mb) AS BIGINT) AS max_lua_heap_mb,\n  round(regr_slope(s.heap_mb, s.game_min) FILTER (WHERE s.game_min >= 10),2) AS heap_growth_mb_per_min,\n  CAST(coalesce(max(e.n),0) AS BIGINT) AS invalid_yield\nFROM sim_speed_minute s\nJOIN games g ON g.game_id = s.game_id\nLEFT JOIN (SELECT CAST(game_id AS VARCHAR) AS game_id, sum(count) AS n FROM log_events WHERE category='invalid_yield' GROUP BY 1) e ON e.game_id = s.game_id\nWHERE s.game_id IN (${game:sqlstring}) GROUP BY ALL ORDER BY s.game_id DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "Speed = game seconds advanced per real second, per game minute; a pause counts as 0. Lua heap growth: linear slope from game minute 10."
+    },
+    {
+      "id": 2,
+      "type": "trend",
+      "title": "Sim speed per game minute (game s / real s)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT game_id AS game, CAST(game_min AS DOUBLE) AS minute, speed FROM sim_speed_minute\nWHERE game_id IN (${game:sqlstring}) ORDER BY game_id, game_min",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "min"
+          ]
+        }
+      },
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "game"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "trend",
+      "title": "Lua heap per game minute (MB)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT game_id AS game, CAST(game_min AS DOUBLE) AS minute, heap_mb FROM sim_speed_minute\nWHERE game_id IN (${game:sqlstring}) ORDER BY game_id, game_min",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": ".*heap.*"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "decmbytes"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xField": "minute",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ]
+        }
+      },
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "game"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "barchart",
+      "title": "Real time spent per speed band (minutes)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT game_id AS game,\n  round(sum(real_s) FILTER (WHERE speed < 0.5)/60.0,1) AS \"below 0.5\",\n  round(sum(real_s) FILTER (WHERE speed >= 0.5 AND speed < 0.8)/60.0,1) AS \"0.5 to 0.8\",\n  round(sum(real_s) FILTER (WHERE speed >= 0.8 AND speed < 0.95)/60.0,1) AS \"0.8 to 0.95\",\n  round(sum(real_s) FILTER (WHERE speed >= 0.95)/60.0,1) AS \"0.95 and above\"\nFROM sim_speed_minute WHERE game_id IN (${game:sqlstring}) GROUP BY game_id ORDER BY game_id",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {}
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "below 0.5"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "0.5 to 0.8"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "0.8 to 0.95"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "0.95 and above"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "xField": "game",
+        "stacking": "normal",
+        "orientation": "auto",
+        "showValue": "never"
+      }
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Slowest game minutes (speed below 0.8)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT game_id AS game, game_min AS minute, round(speed,2) AS speed, CAST(heap_mb AS BIGINT) AS lua_heap_mb, real_s\nFROM sim_speed_minute WHERE speed < 0.8 AND game_id IN (${game:sqlstring}) ORDER BY speed, game_id LIMIT 50",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "type": "trend",
+      "title": "Log events per game minute",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) || ' ' || category AS series, CAST(game_minute AS DOUBLE) AS minute, CAST(count AS DOUBLE) AS events\nFROM log_events WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY series, game_minute",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "showPoints": "never"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ]
+        }
+      },
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "series"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Log events per game",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(e.game_id AS VARCHAR) AS game, e.category, CAST(sum(e.count) AS BIGINT) AS events,\n  round(sum(e.count)/NULLIF(max(g.duration_game_s)/60.0,0),1) AS per_game_min\nFROM log_events e JOIN games g ON g.game_id = CAST(e.game_id AS VARCHAR)\nWHERE CAST(e.game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY ALL ORDER BY events DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Cohort comparison (meta group_label)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 37,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nWITH per_game AS (\n  SELECT s.game_id, coalesce(g.group_label,'unlabeled') AS cohort,\n    sum(s.speed*s.real_s)/NULLIF(sum(s.real_s),0) AS avg_speed, min(s.speed) FILTER (WHERE s.game_min >= 1) AS worst,\n    max(s.heap_mb) AS max_heap, regr_slope(s.heap_mb, s.game_min) FILTER (WHERE s.game_min >= 10) AS growth\n  FROM sim_speed_minute s JOIN games g ON g.game_id = s.game_id WHERE g.exclude_reason IS NULL GROUP BY ALL)\nSELECT cohort, CAST(count(*) AS BIGINT) AS games, round(avg(avg_speed),3) AS avg_speed, round(avg(worst),2) AS avg_worst_minute_speed,\n  CAST(avg(max_heap) AS BIGINT) AS avg_max_lua_heap_mb, round(avg(growth),2) AS avg_heap_growth_mb_per_min\nFROM per_game GROUP BY cohort ORDER BY cohort",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "All non-excluded games, whatever the game selection."
+    }
+  ]
+}
