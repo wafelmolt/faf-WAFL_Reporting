@@ -2,7 +2,8 @@
 # SELinux hosts (Fedora, Bazzite): set WAFL_RO=ro,z and WAFL_RW=rw,z so containers may read the bind mounts (relabels them: use dedicated folders).
 #   WAFL_OUT=/abs/path/to/output_dir docker compose up -d      (up: db-init runs, then Grafana)
 #   docker compose down                                        (down: the volume keeps the Grafana state)
-# db-init (Liquibase) replays docker/db-init/changelog.sql (copied into its image) into wafl.duckdb at every start.
+# db-init (Liquibase) replays docker/db-init/changelog.sql (copied into its image, published by CI) into wafl.duckdb at every start.
+# After a new snapshot: `docker compose pull db-init ingest` then `up -d --force-recreate db-init grafana`.
 services:
   # Optional ingester: `docker compose --profile ingest up -d`. Watches read-only bind mounts of the raw
   # folders and ingests every finished game that has no games/<id>.parquet yet (the journal).
@@ -33,6 +34,8 @@ services:
       - ${WAFL_PLUGINS:-./plugins}:/plugins:${WAFL_RO:-ro} # plugins folder (<name>.wasm); a wafl_parsers.wasm here overrides the built-in parsers
       - ${WAFL_OUT:?set WAFL_OUT to the output folder}:/out:${WAFL_RW:-rw}
   db-init:
+    # published by CI with the same tag as the ingester (snapshot on main, X.Y.Z + latest on tags); `up --build` builds it from source
+    image: ghcr.io/wafelmolt/faf-wafl_reporting-db-init:${WAFL_INGEST_TAG:-snapshot}
     build: ./db-init
     # Liquibase cannot track its own tables on DuckDB (it does not find DATABASECHANGELOG again on the 2nd run),
     # and the file only holds views, so it is rebuilt from scratch at every start.

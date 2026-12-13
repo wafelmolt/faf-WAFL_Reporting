@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- CI also builds and publishes the `db-init` image (GHCR, same tags as the ingester) and the compose file pulls it, so view changes no longer need a local build. The GHCR package must be made public like the ingester one.
 - View `mem_report_by_game` + dashboard table: per-game linear slope, last-10-min slope, log fit R² and projections at 45/90/120 min, minutes to 3800 MB (port of `memlog_regression.py` / `wafl_regression.py` tables, on game minutes).
 - `triage` subcommand and `wafl-triage` crate: port of `wafl_tri.py` + `wafl_decode.py` (base 52, LZ, state packets). Byte-identical to the Python reports on 10 real games (header line aside).
 - `group_label` in `meta.json` and `games`; view `mem_trend_fit_by_group` (log fit, linear slope from minute 10, max per cohort) and dashboard table.
