@@ -21,6 +21,8 @@ docker compose down
 `docker/dashboards/perf.json` (uid `wafl-perf`, same `game` variable): per-game performance summary, sim speed and Lua heap per game minute (view `sim_speed_minute`: speed = game seconds advanced / real seconds, a pause counts as 0), real time per speed band, slowest minutes, log events (`Invalid args to yield`) and a cohort comparison on `group_label`. After the first game, `docker compose up -d --force-recreate db-init grafana`.
 `docker/dashboards/audit.json` (uid `wafl-audit`, same `game` variable): LLM Commander audit tables (`audit_*`): per-game LLM/bridge summary (calls, cost, 429s, Lua errors, end reason), findings by severity/code and detail, LLM calls by type, levers applied vs refused with reasons, decisions, ACU losses, order gaps, orders and own vs real enemy units per minute. Audit times (`t`) are in tenths of a second, shown in game minutes. Import it the same way; after the first audited game, `docker compose up -d --force-recreate db-init grafana` so the views read the real files.
 
+`docker/dashboards/groups.json` (uid `wafl-groups`, same `game` variable): land and air group retreats from `audit_repli*` and `audit_levier`: balance per nature, end reasons, refused orders by reason, per-group timeline and counts, sim-side losses before/after, group formation/merge/disappearance (needs the `[groupe]` lines of LLM Commander 0.3). Not tested against Grafana; the SQL was run on DuckDB with empty tables.
+
 ## Optional ingester
 
 ```sh

@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Tables/views `audit_repli` (one row per `[repli]`/`[groupe]` bridge line, `seq` = journal order since the journal has no tick), `audit_repli_bilan` (balance per nature) and `audit_repli_sim` (sim-side retreat orders with losses before/after), from the audit `replis` section, and dashboard `docker/dashboards/groups.json` (uid `wafl-groups`): retreat balance, end reasons, refused orders, per-group timeline. Re-ingest audited games to fill the tables.
 - Table/view `log_lines` (source, line, game_s, level, repeat, text): the whole game log for text search, consecutive near-identical lines folded (`repeat`), text cut at 500 chars, 150000 rows per game at most. New parser kind `LogLines` (5); a module built before it yields no table. Always filter by `game_id` and `LIMIT`. The per-game bridge journal `bridge_<id>.log` (next to `bridge.log`, written by the bridge from LLMC 0.3) is ingested into the same table with source `bridge` (parser kind `BridgeLines` (6)). Re-ingest games to fill it.
 - `llmc_log` gains `line` (log line number) and `raw` (the whole `[WAFL LLM]` line, untruncated), and the audit dashboard a filterable table of raw lines (variables `llmc_kind`, `llmc_text`), so diagnosis no longer needs the game log sent by hand. Re-ingest games to fill the columns.
 - `games.log_bytes` (size of `game_<id>.log`) and a perf dashboard panel with a 20 MB warning threshold (a Lua error flood gave a 127 MB log instead of ~5 MB); the log is now read once per game. Re-ingest games to fill the column.

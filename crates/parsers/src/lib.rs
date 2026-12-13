@@ -109,7 +109,19 @@ const AUDIT_TABLES: &[&str] = &[
     "mort",
     "acu",
     "amelioration",
+    "evenement",
+    "bilan",
+    "repliSim",
 ];
+
+/// Table of an audit element: the retreat elements (`replis` section) get names that say what they are.
+fn table_name(el: &str) -> String {
+    match el {
+        "evenement" => "repli".into(),
+        "bilan" => "repli_bilan".into(),
+        other => snake(other),
+    }
+}
 
 fn snake(s: &str) -> String {
     let mut o = String::new();
@@ -171,7 +183,12 @@ pub fn parse_audit(xml: &str) -> Result<Vec<Table>, String> {
                 row.insert(format!("p_{}", snake(a.name())), cell(a.value()));
             }
         }
-        maps.entry(name).or_default().push(row);
+        let rows = maps.entry(name).or_default();
+        if name == "evenement" {
+            // the bridge journal has no tick: the order of the lines is the only time axis
+            row.insert("seq".into(), Cell::Int(rows.len() as i64));
+        }
+        rows.push(row);
     }
     Ok(maps
         .into_iter()
@@ -192,7 +209,7 @@ pub fn parse_audit(xml: &str) -> Result<Vec<Table>, String> {
                 })
                 .collect();
             Table {
-                name: name.into(),
+                name: table_name(name),
                 columns,
                 rows,
             }
@@ -705,6 +722,22 @@ mod tests {
             Cell::Num(0.97)
         );
         assert!(parse_audit("<audit schemaVersion=\"2.0\"/>").is_err());
+    }
+
+    #[test]
+    fn audit_repli() {
+        let t = parse_audit(
+            r#"<audit schemaVersion="1.1"><replis retreatOk="1"><bilan nature="air" entrees="2"/>
+               <evenement nature="terre" evt="deficit" nom="A" groupe="M1" r="0.5"/><evenement nature="air" evt="fin" nom="A" groupe="CHASSE-C" raison="groupe disparu"/>
+               <repliSim t="10" ia="1" ok="false" raison="moins de 6"/></replis></audit>"#,
+        )
+        .unwrap();
+        let get = |n: &str| t.iter().find(|t| t.name == n).unwrap();
+        assert_eq!(get("repli").rows.len(), 2);
+        let c = get("repli").columns.iter().position(|c| c == "seq").unwrap();
+        assert_eq!(get("repli").rows[1][c], Cell::Int(1));
+        assert_eq!(get("repli_bilan").rows.len(), 1);
+        assert_eq!(get("repli_sim").rows.len(), 1);
     }
 
     #[test]

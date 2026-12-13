@@ -1,0 +1,308 @@
+{
+  "uid": "wafl-groups",
+  "title": "WAFL - Land and air groups (retreat)",
+  "tags": [
+    "wafl",
+    "reporting",
+    "llmc"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "",
+  "templating": {
+    "list": [
+      {
+        "name": "game",
+        "label": "Games",
+        "type": "query",
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "wafl-duckdb"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": null,
+        "query": "SELECT game_id FROM games WHERE exclude_reason IS NULL ORDER BY game_id DESC LIMIT 20",
+        "definition": "games",
+        "refresh": 2,
+        "sort": 0,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Retreat balance per game and nature",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT game_id, nature, sum(entrees) AS entered_deficit, sum(sortis) AS left_deficit, sum(ordres) AS orders, sum(via_l_l_m) AS by_llm, sum(sans_l_l_m) AS without_llm, sum(fins) AS ends, sum(fin_force) AS end_force, sum(fin_menace) AS end_threat, sum(fin_bilan) AS end_balance, sum(fin_plafond) AS end_cap, sum(fin_disparu) AS end_vanished\nFROM audit_repli_bilan WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id, nature ORDER BY game_id DESC, nature",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "Land, air and general retreats. A group that vanishes during its retreat (end_vanished) is a retreat ordered too late or towards death."
+    },
+    {
+      "id": 2,
+      "type": "barchart",
+      "title": "Retreat ends by reason",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT nature, coalesce(raison,'(none)') AS reason, CAST(count(*) AS BIGINT) AS n\nFROM audit_repli WHERE evt IN ('fin','general_fin') AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY nature, raison ORDER BY nature, n DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Retreat orders refused by the sim, by reason",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT arg, coalesce(raison,'(none)') AS reason, CAST(count(*) AS BIGINT) AS n\nFROM audit_levier WHERE type = 'retreat' AND arg <> 'end' AND NOT ok AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY arg, raison ORDER BY n DESC LIMIT 50",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "arg = start (land group) or air. Reason carries the free unit count when the group has too many units on a mission."
+    },
+    {
+      "id": 4,
+      "type": "barchart",
+      "title": "Retreat orders accepted vs refused",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT arg, CAST(count(*) FILTER (WHERE ok) AS BIGINT) AS accepted, CAST(count(*) FILTER (WHERE NOT ok) AS BIGINT) AS refused\nFROM audit_levier WHERE type = 'retreat' AND arg <> 'end' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY arg ORDER BY arg",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 5,
+      "type": "table",
+      "title": "Mass losses 3 min before vs after each retreat order (sim side)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 16,
+        "w": 16,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT game_id, ia, CAST(t/600.0 AS DOUBLE) AS game_min, ok, pertes_nous_avant AS our_loss_before, pertes_nous AS our_loss_after, pertes_adversaire_avant AS enemy_loss_before, pertes_adversaire AS enemy_loss_after, raison AS reason\nFROM audit_repli_sim WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY game_id, t",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Group timeline (bridge journal order)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT game_id, seq, nature, nom AS army, groupe AS grp, evt, r, seuil AS threshold, sortie AS exit_r, n AS units, est AS enemy_est, via, raison AS reason\nFROM audit_repli WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND nature IN ('terre','air') ORDER BY game_id, seq LIMIT 1000",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "One row per [repli], [groupe] event of the bridge. The bridge journal has no tick: seq is the order of the lines."
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Per group: deficits, orders, ends",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT game_id, nature, nom AS army, groupe AS grp, CAST(count(*) FILTER (WHERE evt='deficit') AS BIGINT) AS deficits, CAST(count(*) FILTER (WHERE evt='ordre') AS BIGINT) AS orders, CAST(count(*) FILTER (WHERE evt='sorti') AS BIGINT) AS exits, CAST(count(*) FILTER (WHERE evt='fin') AS BIGINT) AS ends, CAST(count(*) FILTER (WHERE evt='fin' AND raison LIKE '%disparu%') AS BIGINT) AS vanished, min(r) AS worst_r\nFROM audit_repli WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND nature IN ('terre','air') AND groupe <> '' GROUP BY ALL ORDER BY game_id DESC, deficits DESC LIMIT 200",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Group formation, merges and disappearance",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 44,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT game_id, nature, evt, count(*) AS n\nFROM audit_repli WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND evt IN ('formation','fusion','disparition') GROUP BY ALL ORDER BY game_id DESC, nature, evt",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "From the bridge [groupe] lines (LLMC 0.3 after the group-lines change). Empty for older games."
+    }
+  ]
+}
