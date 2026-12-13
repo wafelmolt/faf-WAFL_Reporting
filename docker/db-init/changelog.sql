@@ -45,17 +45,33 @@ CREATE OR REPLACE VIEW audit_acu AS SELECT * FROM read_parquet('/parquet/audit_a
 --changeset wafl:view-audit_amelioration runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_amelioration AS SELECT * FROM read_parquet('/parquet/audit_amelioration/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-audit_appel runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_appel AS SELECT CAST(NULL AS BIGINT) AS n, CAST(NULL AS BIGINT) AS p_appels, CAST(NULL AS DOUBLE) AS p_cout, CAST(NULL AS BIGINT) AS p_premier_texte_median, CAST(NULL AS BIGINT) AS p_promesses_retirees, CAST(NULL AS BIGINT) AS p_ras, CAST(NULL AS BIGINT) AS p_refus429, CAST(NULL AS VARCHAR) AS type, CAST(NULL AS BIGINT) AS jetons_entree_median, CAST(NULL AS BIGINT) AS jetons_prompt_median, CAST(NULL AS VARCHAR) AS p_fournisseur, CAST(NULL AS BIGINT) AS premier_texte_max, CAST(NULL AS BIGINT) AS premier_texte_median, CAST(NULL AS BOOLEAN) AS reflexion, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
 --changeset wafl:view-audit_appel runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_appel AS SELECT * FROM read_parquet('/parquet/audit_appel/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
 --changeset wafl:view-audit_armee runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_armee AS SELECT * FROM read_parquet('/parquet/audit_armee/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-audit_constat runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_constat AS SELECT CAST(NULL AS VARCHAR) AS code, CAST(NULL AS VARCHAR) AS gravite, CAST(NULL AS BIGINT) AS t, CAST(NULL AS VARCHAR) AS text, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
 --changeset wafl:view-audit_constat runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_constat AS SELECT * FROM read_parquet('/parquet/audit_constat/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-audit_creux runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_creux AS SELECT CAST(NULL AS BIGINT) AS debut, CAST(NULL AS BIGINT) AS duree, CAST(NULL AS BIGINT) AS fin, CAST(NULL AS BIGINT) AS ia, CAST(NULL AS BIGINT) AS pertes_adversaire, CAST(NULL AS BIGINT) AS pertes_nous, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
 --changeset wafl:view-audit_creux runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_creux AS SELECT * FROM read_parquet('/parquet/audit_creux/*/*.parquet', hive_partitioning=true, union_by_name=true);
+
+--changeset wafl:stub-audit_decision runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_decision AS SELECT CAST(NULL AS BIGINT) AS ia, CAST(NULL AS BIGINT) AS t, CAST(NULL AS VARCHAR) AS type, CAST(NULL AS VARCHAR) AS valeur, CAST(NULL AS BIGINT) AS game_id WHERE false;
 
 --changeset wafl:view-audit_decision runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_decision AS SELECT * FROM read_parquet('/parquet/audit_decision/*/*.parquet', hive_partitioning=true, union_by_name=true);
@@ -63,11 +79,23 @@ CREATE OR REPLACE VIEW audit_decision AS SELECT * FROM read_parquet('/parquet/au
 --changeset wafl:view-audit_echantillon runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_echantillon AS SELECT * FROM read_parquet('/parquet/audit_echantillon/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-audit_force runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_force AS SELECT CAST(NULL AS VARCHAR) AS categorie, CAST(NULL AS BIGINT) AS ennemis_reels, CAST(NULL AS BIGINT) AS ennemis_reels_apres3min, CAST(NULL AS BIGINT) AS ennemis_vus, CAST(NULL AS BIGINT) AS nous, CAST(NULL AS BIGINT) AS nous_apres3min, CAST(NULL AS BIGINT) AS p_ia, CAST(NULL AS BIGINT) AS p_t, CAST(NULL AS VARCHAR) AS p_type, CAST(NULL AS VARCHAR) AS p_valeur, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
 --changeset wafl:view-audit_force runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_force AS SELECT * FROM read_parquet('/parquet/audit_force/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-audit_levier runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_levier AS SELECT CAST(NULL AS VARCHAR) AS arg, CAST(NULL AS VARCHAR) AS cible, CAST(NULL AS BIGINT) AS ia, CAST(NULL AS BOOLEAN) AS ok, CAST(NULL AS BIGINT) AS p_marqueurs, CAST(NULL AS VARCHAR) AS raison, CAST(NULL AS BIGINT) AS t, CAST(NULL AS VARCHAR) AS type, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
 --changeset wafl:view-audit_levier runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_levier AS SELECT * FROM read_parquet('/parquet/audit_levier/*/*.parquet', hive_partitioning=true, union_by_name=true);
+
+--changeset wafl:stub-audit_llm runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_llm AS SELECT CAST(NULL AS BIGINT) AS appels, CAST(NULL AS DOUBLE) AS cout, CAST(NULL AS BIGINT) AS premier_texte_median, CAST(NULL AS BIGINT) AS promesses_retirees, CAST(NULL AS BIGINT) AS ras, CAST(NULL AS BIGINT) AS refus429, CAST(NULL AS VARCHAR) AS fournisseur, CAST(NULL AS BIGINT) AS game_id WHERE false;
 
 --changeset wafl:view-audit_llm runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_llm AS SELECT * FROM read_parquet('/parquet/audit_llm/*/*.parquet', hive_partitioning=true, union_by_name=true);
@@ -75,14 +103,30 @@ CREATE OR REPLACE VIEW audit_llm AS SELECT * FROM read_parquet('/parquet/audit_l
 --changeset wafl:view-audit_menace runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_menace AS SELECT * FROM read_parquet('/parquet/audit_menace/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-audit_mort runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_mort AS SELECT CAST(NULL AS BIGINT) AS ameliorations, CAST(NULL AS BIGINT) AS bilan, CAST(NULL AS VARCHAR) AS blueprint, CAST(NULL AS BIGINT) AS cout_ameliorations, CAST(NULL AS BOOLEAN) AS critique, CAST(NULL AS VARCHAR) AS detection, CAST(NULL AS BIGINT) AS detruite_fenetre, CAST(NULL AS BIGINT) AS ennemis_proches, CAST(NULL AS BIGINT) AS explosion, CAST(NULL AS BIGINT) AS ia, CAST(NULL AS BOOLEAN) AS legacy, CAST(NULL AS BIGINT) AS masse_ennemis_proches, CAST(NULL AS VARCHAR) AS nom, CAST(NULL AS BOOLEAN) AS poussee, CAST(NULL AS BIGINT) AS pv_pourcent, CAST(NULL AS BIGINT) AS rythme_normal, CAST(NULL AS BIGINT) AS s, CAST(NULL AS BIGINT) AS t, CAST(NULL AS BIGINT) AS valeur_perte, CAST(NULL AS VARCHAR) AS zone, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
 --changeset wafl:view-audit_mort runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_mort AS SELECT * FROM read_parquet('/parquet/audit_mort/*/*.parquet', hive_partitioning=true, union_by_name=true);
+
+--changeset wafl:stub-audit_ordre runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_ordre AS SELECT CAST(NULL AS BIGINT) AS ennemis120s, CAST(NULL AS BIGINT) AS ennemis60s, CAST(NULL AS BIGINT) AS ennemis_avant, CAST(NULL AS BIGINT) AS ia, CAST(NULL AS BIGINT) AS t, CAST(NULL AS VARCHAR) AS type, CAST(NULL AS VARCHAR) AS zone, CAST(NULL AS BOOLEAN) AS faible, CAST(NULL AS BIGINT) AS pertes_adversaire, CAST(NULL AS BIGINT) AS pertes_adversaire_avant, CAST(NULL AS BIGINT) AS pertes_nous, CAST(NULL AS BIGINT) AS pertes_nous_avant, CAST(NULL AS BIGINT) AS game_id WHERE false;
 
 --changeset wafl:view-audit_ordre runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_ordre AS SELECT * FROM read_parquet('/parquet/audit_ordre/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-audit_performance runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_performance AS SELECT CAST(NULL AS BIGINT) AS duree, CAST(NULL AS VARCHAR) AS fin, CAST(NULL AS BIGINT) AS heap_final, CAST(NULL AS BIGINT) AS heap_max, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
 --changeset wafl:view-audit_performance runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_performance AS SELECT * FROM read_parquet('/parquet/audit_performance/*/*.parquet', hive_partitioning=true, union_by_name=true);
+
+--changeset wafl:stub-audit_pont runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+CREATE OR REPLACE VIEW audit_pont AS SELECT CAST(NULL AS BIGINT) AS appliques, CAST(NULL AS BIGINT) AS erreurs_lua, CAST(NULL AS DOUBLE) AS latence_moyenne, CAST(NULL AS BIGINT) AS lots, CAST(NULL AS BIGINT) AS refuses, CAST(NULL AS BIGINT) AS game_id WHERE false;
 
 --changeset wafl:view-audit_pont runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_pont AS SELECT * FROM read_parquet('/parquet/audit_pont/*/*.parquet', hive_partitioning=true, union_by_name=true);
