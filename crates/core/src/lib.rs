@@ -86,6 +86,9 @@ pub struct Series {
     pub speed: Vec<SimSpeed>,
     pub events: Vec<LogEvent>,
     pub audit: Vec<Table>,
+    /// Tables written under their own name (no `audit_` prefix), e.g. `llmc_log`.
+    #[serde(default)]
+    pub extra: Vec<Table>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,6 +96,8 @@ pub enum Kind {
     MemLog = 0,
     GameLog = 1,
     Audit = 2,
+    /// `[WAFL LLM]` lines of the game log -> table `llmc_log`.
+    LlmcLog = 3,
 }
 
 // ---- ports ----
@@ -103,6 +108,11 @@ pub trait LogParser {
     fn parse_gamelog(&self, text: &str) -> Result<(Vec<SimSpeed>, Vec<LogEvent>)>;
     /// LLM Commander audit XML (`audit-<id>.xml`).
     fn parse_audit(&self, xml: &str) -> Result<Vec<Table>>;
+    /// `[WAFL LLM]` lines of the game log (POI markers, ACU labels, imposed phases...) as tables. A parser module that
+    /// predates this kind yields nothing.
+    fn parse_llmc_log(&self, _text: &str) -> Result<Vec<Table>> {
+        Ok(vec![])
+    }
 }
 
 /// Driven port: where game folders come from.
@@ -187,6 +197,7 @@ pub fn ingest_game(
     }
     if let Some(t) = get(&format!("game_{id}.log"))? {
         (series.speed, series.events) = parser.parse_gamelog(&t)?;
+        series.extra = parser.parse_llmc_log(&t)?;
     }
     if let Some(t) = get(&format!("audit-{id}.xml"))? {
         series.audit = parser.parse_audit(&t)?;

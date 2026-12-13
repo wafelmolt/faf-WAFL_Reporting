@@ -134,6 +134,15 @@ impl SeriesStore for ParquetStore {
                 .collect();
             self.put(&p(&format!("audit_{}", t.name)), cols)?;
         }
+        for t in s.extra.iter().filter(|t| !t.rows.is_empty()) {
+            let cols = t
+                .columns
+                .iter()
+                .enumerate()
+                .map(|(i, n)| (n.as_str(), column(t, i), true))
+                .collect();
+            self.put(&p(&t.name), cols)?;
+        }
         self.put(
             &p("log_events"),
             vec![

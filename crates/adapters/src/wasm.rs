@@ -45,6 +45,13 @@ impl LogParser for WasmParser {
         Ok(serde_json::from_str(&self.call(Kind::GameLog, text)?)?)
     }
 
+    fn parse_llmc_log(&self, text: &str) -> Result<Vec<Table>> {
+        // a parsers module built before this kind answers with the game-log JSON, which is not a table list: no table
+        let r: Result<Result<Vec<Table>, String>, _> =
+            serde_json::from_str(&self.call(Kind::LlmcLog, text)?);
+        Ok(r.ok().and_then(Result::ok).unwrap_or_default())
+    }
+
     fn parse_audit(&self, xml: &str) -> Result<Vec<Table>> {
         let r: Result<Vec<Table>, String> = serde_json::from_str(&self.call(Kind::Audit, xml)?)?;
         r.map_err(anyhow::Error::msg)
