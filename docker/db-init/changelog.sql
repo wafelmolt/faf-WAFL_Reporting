@@ -6,7 +6,7 @@
 
 --changeset wafl:stub-games runAlways:true
 -- empty typed placeholder so dashboards work before the first game; replaced just below once Parquet files exist
-CREATE OR REPLACE VIEW games AS SELECT CAST(NULL AS VARCHAR) AS game_id, CAST(NULL AS UINTEGER) AS duration_game_s, CAST(NULL AS VARCHAR) AS player, CAST(NULL AS VARCHAR) AS host_pc, CAST(NULL AS VARCHAR) AS exclude_reason, CAST(NULL AS VARCHAR) AS group_label WHERE false;
+CREATE OR REPLACE VIEW games AS SELECT CAST(NULL AS VARCHAR) AS game_id, CAST(NULL AS UINTEGER) AS duration_game_s, CAST(NULL AS VARCHAR) AS player, CAST(NULL AS VARCHAR) AS host_pc, CAST(NULL AS VARCHAR) AS exclude_reason, CAST(NULL AS VARCHAR) AS group_label, CAST(NULL AS UBIGINT) AS log_bytes WHERE false;
 
 --changeset wafl:view-games runAlways:true failOnError:false
 CREATE OR REPLACE VIEW games AS SELECT * FROM read_parquet('/parquet/games/*.parquet', hive_partitioning=true, union_by_name=true);

@@ -60,6 +60,9 @@ pub struct Game {
     pub exclude_reason: Option<String>,
     #[serde(default)]
     pub group_label: Option<String>,
+    /// Size of `game_<id>.log` in bytes (a flood of Lua errors makes it jump, e.g. 127 MB instead of ~5 MB).
+    #[serde(default)]
+    pub log_bytes: Option<u64>,
 }
 
 /// One typed value of a generic table row.
@@ -195,14 +198,17 @@ pub fn ingest_game(
     if let Some(t) = get(MEMLOG)? {
         series.mem = parser.parse_memlog(&t)?;
     }
+    let mut inferred = None;
+    let mut log_bytes = None;
     if let Some(t) = get(&format!("game_{id}.log"))? {
+        log_bytes = Some(t.len() as u64);
+        inferred = infer_group_label(&t);
         (series.speed, series.events) = parser.parse_gamelog(&t)?;
         series.extra = parser.parse_llmc_log(&t)?;
     }
     if let Some(t) = get(&format!("audit-{id}.xml"))? {
         series.audit = parser.parse_audit(&t)?;
     }
-    let inferred = infer_group_label(&src.read(id, &format!("game_{id}.log"))?.unwrap_or_default());
     let meta: Meta = match get(META)? {
         // a hand-written file is never touched; a missing label is only inferred for this ingestion
         Some(t) => {
@@ -229,6 +235,7 @@ pub fn ingest_game(
         host_pc: host.as_ref().map(|h| h.host_pc.clone()),
         exclude_reason: meta.exclude_reason,
         group_label: meta.group_label,
+        log_bytes,
     };
     if let Some(h) = &host {
         store.write_host(h)?;
