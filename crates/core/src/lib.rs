@@ -103,6 +103,10 @@ pub enum Kind {
     LlmcLog = 3,
     /// `warning:`/`error:` lines of the game log grouped by normalised signature -> table `lua_errors`.
     LuaErrors = 4,
+    /// Whole game log, folded and capped -> table `log_lines` (text search).
+    LogLines = 5,
+    /// Same, for the per-game bridge journal `bridge_<id>.log` (rows of source `bridge`).
+    BridgeLines = 6,
 }
 
 // ---- ports ----
@@ -120,6 +124,14 @@ pub trait LogParser {
     }
     /// `warning:` / `error:` lines of the game log counted per game minute and normalised signature.
     fn parse_lua_errors(&self, _text: &str) -> Result<Vec<Table>> {
+        Ok(vec![])
+    }
+    /// The whole game log as searchable lines.
+    fn parse_log_lines(&self, _text: &str) -> Result<Vec<Table>> {
+        Ok(vec![])
+    }
+    /// The per-game bridge journal as searchable lines (same table, source `bridge`).
+    fn parse_bridge_lines(&self, _text: &str) -> Result<Vec<Table>> {
         Ok(vec![])
     }
 }
@@ -212,6 +224,16 @@ pub fn ingest_game(
         (series.speed, series.events) = parser.parse_gamelog(&t)?;
         series.extra = parser.parse_llmc_log(&t)?;
         series.extra.extend(parser.parse_lua_errors(&t)?);
+        series.extra.extend(parser.parse_log_lines(&t)?);
+    }
+    if let Some(t) = get(&format!("bridge_{id}.log"))? {
+        // same table as the game log lines: concatenate (one Parquet file per table and game)
+        for b in parser.parse_bridge_lines(&t)? {
+            match series.extra.iter_mut().find(|x| x.name == b.name) {
+                Some(x) => x.rows.extend(b.rows),
+                None => series.extra.push(b),
+            }
+        }
     }
     if let Some(t) = get(&format!("audit-{id}.xml"))? {
         series.audit = parser.parse_audit(&t)?;

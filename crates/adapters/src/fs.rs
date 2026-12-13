@@ -53,7 +53,8 @@ pub struct LayoutSource {
     pub memlogs: Option<PathBuf>,
     pub audits: Option<PathBuf>,
     pub hw_json: Option<PathBuf>,
-    /// The bridge journal (one growing file for many games: the audit plugin cuts the right section).
+    /// The general bridge journal (`bridge.log`, many games: the audit plugin cuts the right section); the per-game
+    /// `bridge_<id>.log` files are read from the same folder.
     pub bridge_log: Option<PathBuf>,
 }
 
@@ -66,6 +67,8 @@ impl LayoutSource {
                 .map(|d| d.join(format!("fa-mem-{id}.log"))),
             wafl_core::HW => self.hw_json.clone(),
             wafl_core::BRIDGE => self.bridge_log.clone(),
+            // per-game bridge journal, next to `bridge.log`
+            f if f.starts_with("bridge_") => self.bridge_log.as_ref().map(|b| b.with_file_name(f)),
             f if f.starts_with("game_") => Some(self.game_logs.join(f)),
             f if f.starts_with("audit-") => self.audits.as_ref().map(|d| d.join(f)),
             _ => None, // meta.json: not available in this layout
