@@ -50,13 +50,13 @@ services:
     volumes:
       - db:/data
       - ${WAFL_OUT:?set WAFL_OUT to the output_dir of wafl-reporting}:/parquet:${WAFL_RO:-ro}
-  # Optional MCP server for Grafana (read-only), for an MCP client running on this machine:
+  # Optional MCP server for Grafana (Viewer service account), for an MCP client running on this machine:
   #   GRAFANA_SERVICE_ACCOUNT_TOKEN=... docker compose --profile mcp up -d
   # Endpoint http://127.0.0.1:8000/mcp (streamable HTTP), bound to the loopback only.
   mcp-grafana:
     profiles: ["mcp"]
     image: grafana/mcp-grafana:latest
-    command: ["-t", "streamable-http", "--address", "0.0.0.0:8000", "--disable-write"]
+    command: ["-t", "streamable-http", "--address", "0.0.0.0:8000"]
     environment:
       GRAFANA_URL: http://grafana:3000
       GRAFANA_SERVICE_ACCOUNT_TOKEN: ${GRAFANA_SERVICE_ACCOUNT_TOKEN:?create a Viewer service account token in Grafana}
