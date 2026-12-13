@@ -9,6 +9,7 @@ Cold-analysis reporting for [WAFL] FAF mod test games: ingests game logs into Pa
 | `wafl-core` | Domain model, ports (`LogParser`, `GameSource`, `SeriesStore`, `HostProbe`) and use cases (`ingest_game`). No I/O. |
 | `wafl-parsers` | Pure log parsers. Built natively for tests and as a **WASM module** (`wasm32-unknown-unknown`) loaded by the host. |
 | `wafl-adapters` | Port implementations: wasmtime parser host, filesystem source, Parquet store (zstd), TOML user config, sysinfo host probe. |
+| `wafl-triage` | Pure end-of-game triage (game log lines -> Markdown per project thread) and the `WAFLLLM` base-52 / state-packet decoder. |
 | `wafl-reporting` | Single CLI binary wiring the adapters. |
 
 ## Build
@@ -26,6 +27,7 @@ cp target/wasm32-unknown-unknown/release/wafl_parsers.wasm target/release/
 ```sh
 wafl-reporting probe-host [GAME_ID|latest]   # hw.json (OS, CPU, cores, RAM, GPU) in the game folder, or printed
 wafl-reporting ingest [GAME_ID|latest ...]   # no id = every game folder; latest = highest game id
+wafl-reporting triage GAME_ID|game.log[.gz] [-o report.md]   # per-thread Markdown triage (port of wafl_tri.py); id = <input_dir>/<id>/game_<id>.log, report tri_game_<id>.md next to it
 wafl-reporting config-path
 ```
 

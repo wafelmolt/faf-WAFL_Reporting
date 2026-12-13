@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- `triage` subcommand and `wafl-triage` crate: port of `wafl_tri.py` + `wafl_decode.py` (base 52, LZ, state packets). Byte-identical to the Python reports on 10 real games (header line aside).
 - `group_label` in `meta.json` and `games`; view `mem_trend_fit_by_group` (log fit, linear slope from minute 10, max per cohort) and dashboard table.
 - Port of `wafl_regression.py` grouping (fits per cohort) into DuckDB views.
 - Memory trend: views `mem_game_time` (samples on game time), `mem_trend_fit` / `mem_trend_fit_by_game` (log model, R², minutes to the 3800 MB ceiling) and `mem_trend_curve`; two dashboard panels.

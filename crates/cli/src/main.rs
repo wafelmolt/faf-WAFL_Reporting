@@ -7,6 +7,7 @@ use wafl_core::{GameSource, HostProbe, SeriesStore, ingest_game, ingest_new};
 const USAGE: &str = "usage: wafl-reporting ingest [GAME_ID...]   (no id = every game folder)\n       wafl-reporting probe-host [GAME_ID]   (writes hw.json in the game folder, or prints it)\n       wafl-reporting watch   (every interval_s: ingest the finished games missing from the journal; see README)
        ingest and watch accept --plugins a,b (WASM middlewares from the plugins folder, also WAFL_ENABLE_PLUGINS)
        wafl-reporting plugin-check <plugin.wasm> [--vectors DIR]   (contract conformance, exit code != 0 on failure)
+       wafl-reporting triage <GAME_ID|game.log[.gz]> [-o report.md]   (per-thread Markdown triage of a game log; id = input_dir/<id>/game_<id>.log, report next to it)
        wafl-reporting config-path";
 
 fn main() -> Result<()> {
@@ -15,6 +16,7 @@ fn main() -> Result<()> {
     let mut plugins: Option<Vec<String>> = None;
     let mut ids = Vec::new();
     let mut vectors: Option<std::path::PathBuf> = None;
+    let mut out: Option<std::path::PathBuf> = None;
     while let Some(x) = a.next() {
         if x == "--plugins" {
             let v = a.next().context("--plugins needs a comma-separated list")?;
@@ -26,6 +28,8 @@ fn main() -> Result<()> {
             );
         } else if x == "--vectors" {
             vectors = Some(a.next().context("--vectors needs a folder")?.into());
+        } else if x == "-o" {
+            out = Some(a.next().context("-o needs a file")?.into());
         } else {
             ids.push(x);
         }
@@ -59,6 +63,57 @@ fn main() -> Result<()> {
                 }
             }
             anyhow::ensure!(bad == 0, "{bad} check(s) failed");
+        }
+        "triage" => {
+            let arg = ids
+                .first()
+                .context("triage needs a game id or a log path")?;
+            let p = std::path::Path::new(arg);
+            let (log, dir) = if p.is_file() {
+                (p.to_path_buf(), None)
+            } else {
+                anyhow::ensure!(!arg.contains(['/', '\\']), "bad game id");
+                let d = Config::load()?.input_dir.join(arg);
+                let l = d.join(format!("game_{arg}.log"));
+                (
+                    if l.is_file() {
+                        l
+                    } else {
+                        d.join(format!("game_{arg}.log.gz"))
+                    },
+                    Some(d),
+                )
+            };
+            let bytes =
+                std::fs::read(&log).with_context(|| format!("reading {}", log.display()))?;
+            let text = if log.extension().is_some_and(|e| e == "gz") {
+                let mut b = Vec::new();
+                std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(&bytes[..]), &mut b)?;
+                String::from_utf8_lossy(&b).into_owned()
+            } else {
+                String::from_utf8_lossy(&bytes).into_owned()
+            };
+            let name = log.file_name().unwrap().to_string_lossy().into_owned();
+            let stem = name
+                .trim_end_matches(".gz")
+                .trim_end_matches(".log")
+                .to_string();
+            let id = stem.strip_prefix("game_").unwrap_or(&stem).to_string();
+            let mem = dir
+                .as_ref()
+                .filter(|d| d.join("fa-mem.log").is_file())
+                .map(|_| "fa-mem.log");
+            let md = wafl_triage::render(&wafl_triage::parse(text.lines()), &id, mem);
+            let dest = out.unwrap_or_else(|| match &dir {
+                Some(d) => d.join(format!("tri_{stem}.md")),
+                None => format!("tri_{stem}.md").into(),
+            });
+            std::fs::write(&dest, &md).with_context(|| format!("writing {}", dest.display()))?;
+            eprintln!(
+                "report written: {} ({} KB)",
+                dest.display(),
+                md.len() / 1024
+            );
         }
         "probe-host" => {
             let mut host = SysProbe.probe();
