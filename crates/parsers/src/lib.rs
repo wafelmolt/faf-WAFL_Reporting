@@ -364,8 +364,116 @@ pub fn parse_llmc_log(text: &str) -> Table {
     }
 }
 
+/// Signature of a `warning:` / `error:` headline: hex-looking tokens become `H`, digit runs `N`, cut at 160 chars.
+/// Stack-trace frames (indented continuation lines), `stack traceback:` and `Invalid args to yield` (already counted in
+/// `log_events`) give `None`.
+fn lua_signature(msg: &str) -> Option<String> {
+    if msg.starts_with(char::is_whitespace)
+        || msg.trim_start_matches('"').starts_with("stack traceback")
+        || msg.contains("Invalid args to yield")
+    {
+        return None;
+    }
+    let mut out = String::new();
+    for (i, tok) in msg.split(' ').enumerate() {
+        if i > 0 {
+            out.push(' ');
+        }
+        // an address may be followed by punctuation (`0c4edc5:`)
+        let core = tok.trim_end_matches(|c: char| !c.is_ascii_alphanumeric());
+        let hexy = core.len() >= 6
+            && core.chars().all(|c| c.is_ascii_hexdigit())
+            && core.chars().any(|c| c.is_ascii_digit());
+        let tok = if hexy {
+            format!("H{}", &tok[core.len()..])
+        } else {
+            tok.to_string()
+        };
+        let mut prev_digit = false;
+        for c in tok.chars() {
+            if c.is_ascii_digit() {
+                if !prev_digit {
+                    out.push('N');
+                }
+                prev_digit = true;
+            } else {
+                out.push(c);
+                prev_digit = false;
+            }
+        }
+    }
+    Some(out.chars().take(160).collect())
+}
+
+/// At most this many distinct signatures per game; the rest is counted under `(other)`.
+const MAX_SIGNATURES: usize = 200;
+
+/// `warning:` / `error:` headlines of the game log as table `lua_errors` (`game_minute`, `level`, `signature`, `count`).
+pub fn parse_lua_errors(text: &str) -> Table {
+    let mut counts: BTreeMap<(u32, &'static str, String), u32> = BTreeMap::new();
+    let mut game_s = 0u32;
+    for l in text.lines() {
+        if let Some(r) = l.strip_prefix("debug: Session time: ") {
+            if let Some(g) = r.split_whitespace().nth(3).and_then(hms) {
+                game_s = g;
+            }
+            continue;
+        }
+        let (level, msg) = if let Some(m) = l.strip_prefix("warning: ") {
+            ("warning", m)
+        } else if let Some(m) = l.strip_prefix("error: ") {
+            ("error", m)
+        } else {
+            continue;
+        };
+        if let Some(sig) = lua_signature(msg) {
+            *counts.entry((game_s / 60, level, sig)).or_default() += 1;
+        }
+    }
+    let mut totals: BTreeMap<&str, u64> = BTreeMap::new();
+    for ((_, _, sig), n) in &counts {
+        *totals.entry(sig.as_str()).or_default() += u64::from(*n);
+    }
+    let mut ranked: Vec<_> = totals.into_iter().collect();
+    ranked.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    let keep: std::collections::BTreeSet<String> = ranked
+        .into_iter()
+        .take(MAX_SIGNATURES)
+        .map(|(s, _)| s.to_string())
+        .collect();
+    let mut merged: BTreeMap<(u32, &'static str, String), u32> = BTreeMap::new();
+    for ((m, lv, sig), n) in counts {
+        let sig = if keep.contains(&sig) {
+            sig
+        } else {
+            "(other)".into()
+        };
+        *merged.entry((m, lv, sig)).or_default() += n;
+    }
+    Table {
+        name: "lua_errors".into(),
+        columns: ["game_minute", "level", "signature", "count"]
+            .map(String::from)
+            .to_vec(),
+        rows: merged
+            .into_iter()
+            .map(|((m, lv, sig), n)| {
+                vec![
+                    Cell::Int(i64::from(m)),
+                    Cell::Str(lv.into()),
+                    Cell::Str(sig),
+                    Cell::Int(i64::from(n)),
+                ]
+            })
+            .collect(),
+    }
+}
+
 fn run(kind: u32, text: &str) -> String {
     match kind {
+        k if k == Kind::LuaErrors as u32 => {
+            serde_json::to_string(&Ok::<_, String>(vec![parse_lua_errors(text)]))
+        }
         k if k == Kind::LlmcLog as u32 => {
             serde_json::to_string(&Ok::<_, String>(vec![parse_llmc_log(text)]))
         }
@@ -461,6 +569,25 @@ mod tests {
         assert_eq!(&t.rows[1][3..6], [Cell::Int(2), Cell::Int(4), Cell::Int(1)]);
         assert_eq!(t.rows[2][4], Cell::Int(5));
         assert_eq!(t.rows[7][4], Cell::Int(120));
+    }
+
+    #[test]
+    fn lua_errors() {
+        let t = parse_lua_errors(
+            "debug: Session time: 00:05:00  Game time: 00:02:10  Heap: 1.0M / 2.0M\n\
+             warning: Error running OnFrame script in CScriptObject at 0c4edc5: poimarks.lua(12): access to nonexistent\n\
+             warning: Error running OnFrame script in CScriptObject at 0c4edd9: poimarks.lua(99): access to nonexistent\n\
+             warning:         ...orders.lua(7): in function `x'\n\
+             warning: \"stack traceback:\n\
+             warning: Invalid args to yield(); expected tick count\n\
+             error: boom 42\n\
+             info: ignored\n",
+        );
+        assert_eq!(t.rows.len(), 2);
+        assert_eq!(t.rows[0][1], Cell::Str("error".into()));
+        assert_eq!(t.rows[1][0], Cell::Int(2));
+        assert_eq!(t.rows[1][3], Cell::Int(2));
+        assert_eq!(t.rows[1][2], Cell::Str("Error running OnFrame script in CScriptObject at H: poimarksNlua(N): access to nonexistent".replace("poimarksNlua", "poimarks.lua")));
     }
 
     #[test]
