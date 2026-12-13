@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Table/view `audit_trace` (LLM Commander 0.3 audit, `<mort>/<trace>`): the last 60 s of each dead ACU, one row per 2 s (`t` game seconds, `pv_pourcent`, head `ordre`, M28 `appelants`; `p_t`/`p_ia` = death tick and army, joins `audit_mort`) and an audit dashboard table. New audit table `trace` in the parsers module (a module built before it yields no table); rebuild the wasm and re-ingest games audited with the new plugin.
 - Table/view `log_lines` (source, line, game_s, level, repeat, text): the whole game log for text search, consecutive near-identical lines folded (`repeat`), text cut at 500 chars, 150000 rows per game at most. New parser kind `LogLines` (5); a module built before it yields no table. Always filter by `game_id` and `LIMIT`. The per-game bridge journal `bridge_<id>.log` (next to `bridge.log`, written by the bridge from LLMC 0.3) is ingested into the same table with source `bridge` (parser kind `BridgeLines` (6)). Re-ingest games to fill it.
 - `llmc_log` gains `line` (log line number) and `raw` (the whole `[WAFL LLM]` line, untruncated), and the audit dashboard a filterable table of raw lines (variables `llmc_kind`, `llmc_text`), so diagnosis no longer needs the game log sent by hand. Re-ingest games to fill the columns.
 - `games.log_bytes` (size of `game_<id>.log`) and a perf dashboard panel with a 20 MB warning threshold (a Lua error flood gave a 127 MB log instead of ~5 MB); the log is now read once per game. Re-ingest games to fill the column.

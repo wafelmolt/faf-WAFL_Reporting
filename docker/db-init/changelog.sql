@@ -184,6 +184,14 @@ CREATE OR REPLACE VIEW audit_pont AS SELECT CAST(NULL AS BIGINT) AS appliques, C
 --changeset wafl:view-audit_pont runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_pont AS SELECT * FROM read_parquet('/parquet/audit_pont/*/*.parquet', hive_partitioning=true, union_by_name=true);
 
+--changeset wafl:stub-audit_trace runAlways:true
+-- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
+-- one row per 2 s sample before an ACU death; t = game seconds; p_t = tick of the death (join key with audit_mort.t)
+CREATE OR REPLACE VIEW audit_trace AS SELECT CAST(NULL AS VARCHAR) AS appelants, CAST(NULL AS VARCHAR) AS ordre, CAST(NULL AS BIGINT) AS pv_pourcent, CAST(NULL AS BIGINT) AS t, CAST(NULL AS BIGINT) AS p_ia, CAST(NULL AS BIGINT) AS p_t, CAST(NULL AS VARCHAR) AS p_nom, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
+--changeset wafl:view-audit_trace runAlways:true failOnError:false
+CREATE OR REPLACE VIEW audit_trace AS SELECT * FROM read_parquet('/parquet/audit_trace/*/*.parquet', hive_partitioning=true, union_by_name=true);
+
 --changeset wafl:view-audit_vu runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_vu AS SELECT * FROM read_parquet('/parquet/audit_vu/*/*.parquet', hive_partitioning=true, union_by_name=true);
 

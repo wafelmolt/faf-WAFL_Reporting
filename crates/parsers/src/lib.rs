@@ -109,6 +109,7 @@ const AUDIT_TABLES: &[&str] = &[
     "mort",
     "acu",
     "amelioration",
+    "trace",
 ];
 
 fn snake(s: &str) -> String {
@@ -704,6 +705,13 @@ mod tests {
             t.iter().find(|t| t.name == "echantillon").unwrap().rows[0][3],
             Cell::Num(0.97)
         );
+        let m = parse_audit(
+            r#"<audit schemaVersion="1.1"><acus><mort t="7200" ia="2"><trace t="710" pvPourcent="40" ordre="Move" appelants="x"/></mort></acus></audit>"#,
+        )
+        .unwrap();
+        let tr = m.iter().find(|t| t.name == "trace").unwrap();
+        assert_eq!(tr.columns, ["appelants", "ordre", "p_ia", "p_t", "pv_pourcent", "t"]);
+        assert_eq!(tr.rows[0][2], Cell::Int(2));
         assert!(parse_audit("<audit schemaVersion=\"2.0\"/>").is_err());
     }
 
