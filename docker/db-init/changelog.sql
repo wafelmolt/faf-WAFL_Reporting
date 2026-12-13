@@ -94,6 +94,38 @@ CREATE OR REPLACE VIEW audit_vu AS SELECT * FROM read_parquet('/parquet/audit_vu
 CREATE OR REPLACE VIEW mem_by_game AS SELECT m.*, g.player, g.host_pc, g.exclude_reason IS NOT NULL AS excluded
   FROM mem_samples m JOIN games g ON g.game_id = CAST(m.game_id AS VARCHAR);
 
+--changeset wafl:view-mem_game_time runAlways:true failOnError:false
+-- Memory samples re-based on GAME time. memlog t_s counts from the first fa-mem sample; it is assumed
+-- to start with the game log's session clock (the engine starts at session 0). Game time 0 is
+-- therefore at session time s0 = min(session - game) over the Session/Game lines (load screen length).
+CREATE OR REPLACE VIEW mem_game_time AS
+  SELECT m.*, (m.t_s - coalesce(s.s0, 0)) / 60.0 AS game_min
+  FROM mem_by_game m
+  LEFT JOIN (SELECT game_id, min(CAST(t_session_s AS BIGINT) - t_game_s) AS s0 FROM sim_speed GROUP BY game_id) s
+    ON s.game_id = m.game_id;
+
+--changeset wafl:view-mem_trend_fit runAlways:true failOnError:false
+-- Logarithmic model addr32_mb = a + b * ln(game minute) over every non-excluded game, from minute 1.
+-- ceiling_min = game minute at which the model reaches the practical 32-bit ceiling (3800 MB).
+CREATE OR REPLACE VIEW mem_trend_fit AS
+  SELECT count(DISTINCT game_id) AS games, count(*) AS samples,
+         regr_intercept(addr32_mb, ln(game_min)) AS a, regr_slope(addr32_mb, ln(game_min)) AS b,
+         regr_r2(addr32_mb, ln(game_min)) AS r2,
+         CASE WHEN regr_slope(addr32_mb, ln(game_min)) > 0
+              THEN exp((3800 - regr_intercept(addr32_mb, ln(game_min))) / regr_slope(addr32_mb, ln(game_min))) END AS ceiling_min
+  FROM mem_game_time WHERE NOT excluded AND game_min >= 1;
+
+--changeset wafl:view-mem_trend_fit_by_game runAlways:true failOnError:false
+CREATE OR REPLACE VIEW mem_trend_fit_by_game AS
+  SELECT game_id, count(*) AS samples, regr_intercept(addr32_mb, ln(game_min)) AS a,
+         regr_slope(addr32_mb, ln(game_min)) AS b, regr_r2(addr32_mb, ln(game_min)) AS r2
+  FROM mem_game_time WHERE NOT excluded AND game_min >= 1 GROUP BY game_id HAVING count(*) >= 5;
+
+--changeset wafl:view-mem_trend_curve runAlways:true failOnError:false
+CREATE OR REPLACE VIEW mem_trend_curve AS
+  SELECT CAST(g.minute AS DOUBLE) AS minute, f.a + f.b * ln(g.minute) AS addr32_mb
+  FROM generate_series(1, 120) AS g(minute), mem_trend_fit f WHERE f.samples > 0;
+
 --changeset wafl:view-ingest_log runAlways:true failOnError:false
 -- The ingestion journal is the set of complete games (games/<id>.parquet is written last by the ingester).
 CREATE OR REPLACE VIEW ingest_log AS SELECT game_id, duration_game_s FROM games;

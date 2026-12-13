@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- Memory trend: views `mem_game_time` (samples on game time), `mem_trend_fit` / `mem_trend_fit_by_game` (log model, R², minutes to the 3800 MB ceiling) and `mem_trend_curve`; two dashboard panels.
+- Fix: game log heap `Heap: 1.125G` was parsed as 0 (only the `M` suffix was handled); `K`/`M`/`G` now supported. Re-ingest games to refresh `sim_speed`.
 - Versioned plugin contract ABI 1.0 (`contract/plugin-abi/`): JSON Schemas, `vendor`/`provides`/`abi` in `meta`, host-supplied `now`, error codes with a per-plugin registry, per-plugin and global limits, `plugin-check` conformance command. Breaking for plugins of #19 (`meta` fields, registry).
 - WASM plugin middlewares (`--plugins`, `WAFL_ENABLE_PLUGINS`), `Middleware` port, example plugin, `bridge_log` input.
 - Audit XML ingested as one Parquet table per element (`audit_*`), parsed in the WASM module (`roxmltree`).

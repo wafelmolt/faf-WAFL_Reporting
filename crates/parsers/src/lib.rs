@@ -10,6 +10,17 @@ fn hms(s: &str) -> Option<u32> {
     Some(it.next()?? * 3600 + it.next()?? * 60 + it.next()??)
 }
 
+/// `608.0M` / `1.125G` / `512K` -> MB (the engine switches to `G` above 1 GB).
+fn heap_mb(s: &str) -> Option<f32> {
+    let (n, k) = match s.chars().last()? {
+        'K' => (s.trim_end_matches('K'), 1.0 / 1024.0),
+        'M' => (s.trim_end_matches('M'), 1.0),
+        'G' => (s.trim_end_matches('G'), 1024.0),
+        _ => return None,
+    };
+    n.parse::<f32>().ok().map(|v| v * k)
+}
+
 /// `HH:MM:SS rss=368Mo adresses32=1221Mo`; `t_s` counts from the first sample, midnight wrap handled.
 pub fn parse_memlog(text: &str) -> Vec<MemSample> {
     let mut out = Vec::new();
@@ -54,7 +65,7 @@ pub fn parse_gamelog(text: &str) -> (Vec<SimSpeed>, Vec<LogEvent>) {
             let mut it = r.split_whitespace();
             let sess = it.next().and_then(hms);
             let game = it.nth(2).and_then(hms);
-            let heap = it.nth(1).and_then(|h| h.trim_end_matches('M').parse().ok());
+            let heap = it.nth(1).and_then(heap_mb);
             if let (Some(a), Some(b)) = (sess, game) {
                 game_s = b;
                 speed.push(SimSpeed {
@@ -257,5 +268,15 @@ mod tests {
             (512, 102, 768.0)
         );
         assert_eq!((e[0].game_minute, e[0].count), (1, 2));
+    }
+
+    #[test]
+    fn gamelog_heap_in_gigabytes() {
+        let (s, _) = parse_gamelog(
+            "debug: Session time: 00:21:57\tGame time: 00:19:32\tHeap: 1.125G / 1.092G\n",
+        );
+        assert_eq!(s[0].heap_mb, 1152.0);
+        assert_eq!(heap_mb("512K"), Some(0.5));
+        assert_eq!(heap_mb("x"), None);
     }
 }

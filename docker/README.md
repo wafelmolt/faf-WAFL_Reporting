@@ -16,7 +16,7 @@ docker compose down
 - Grafana downloads the unsigned plugin itself (`GF_INSTALL_PLUGINS`).
 
 ## Dashboards
-`docker/dashboards/memory.json`: games table, max 32-bit address space per game, address space / RSS / Lua heap / sim speed curves per minute (variable `game` = games to compare). Import it in Grafana: Dashboards > New > Import > upload the file (datasource uid `wafl-duckdb`, provisioned by the compose file).
+`docker/dashboards/memory.json`: games table, max 32-bit address space per game, address space / RSS / Lua heap / sim speed curves per minute (variable `game` = games to compare), plus the memory trend: address space per GAME minute with the logarithmic fit `addr32_mb = a + b·ln(minute)` (all non-excluded games, from minute 1), the 3800 MB ceiling and a table with `a`, `b`, R² and the game minute at which the fit reaches the ceiling. Views: `mem_game_time`, `mem_trend_fit`, `mem_trend_fit_by_game`, `mem_trend_curve`. Game-minute alignment assumes the fa-mem clock starts with the game log session clock (game time 0 = session time `min(session - game)`); if fa-mem is started later, the curves shift left. Import it in Grafana: Dashboards > New > Import > upload the file (datasource uid `wafl-duckdb`, provisioned by the compose file).
 
 ## Optional ingester
 
