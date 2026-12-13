@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- Dashboard `docker/dashboards/perf.json` (sim speed and Lua heap per game) and view `sim_speed_minute` (speed and Lua heap per game minute): per-game summary (average/worst speed, minutes below 0.8x and 0.5x, Lua heap growth, `Invalid args to yield`), speed and heap curves, real time per speed band, slowest minutes, log events, cohort comparison.
 - Dashboard `docker/dashboards/audit.json` (LLM Commander audit per game): LLM calls and bridge summary, findings by severity/code/detail, LLM calls by type, levers applied vs refused (and refusal reasons), decisions, ACU losses, order gaps, orders, own vs real enemy units per minute. Typed empty placeholder views for the audit tables it reads (`audit_llm`, `_pont`, `_performance`, `_constat`, `_appel`, `_levier`, `_decision`, `_mort`, `_creux`, `_ordre`, `_force`).
 - `meta.json` generated at ingestion into `meta_dir` (default `<output_dir>/meta`, `<id>.json`): `group_label` inferred from the LLMC version in the game log, `player` from config; existing files are never overwritten. Also read in the raw-folder layout (`watch`), which had no meta at all.
 - Fix `mem_trend_fit_by_group`: `ln()` of loading-phase game minutes (<= 0) raised "cannot take logarithm of a negative number" (the FILTER clause does not prevent evaluation).
