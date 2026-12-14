@@ -197,7 +197,7 @@ CREATE OR REPLACE VIEW audit_vu AS SELECT * FROM read_parquet('/parquet/audit_vu
 
 --changeset wafl:stub-audit_repli runAlways:true
 -- empty typed placeholder so dashboards work before the first audited game; replaced just below once Parquet files exist
-CREATE OR REPLACE VIEW audit_repli AS SELECT CAST(NULL AS VARCHAR) AS nature, CAST(NULL AS VARCHAR) AS evt, CAST(NULL AS VARCHAR) AS nom, CAST(NULL AS VARCHAR) AS groupe, CAST(NULL AS BIGINT) AS ia, CAST(NULL AS DOUBLE) AS r, CAST(NULL AS DOUBLE) AS seuil, CAST(NULL AS DOUBLE) AS sortie, CAST(NULL AS VARCHAR) AS via, CAST(NULL AS VARCHAR) AS raison, CAST(NULL AS BIGINT) AS part, CAST(NULL AS BIGINT) AS n, CAST(NULL AS DOUBLE) AS est, CAST(NULL AS BIGINT) AS seq, CAST(NULL AS BIGINT) AS game_id WHERE false;
+CREATE OR REPLACE VIEW audit_repli AS SELECT CAST(NULL AS VARCHAR) AS nature, CAST(NULL AS VARCHAR) AS evt, CAST(NULL AS VARCHAR) AS nom, CAST(NULL AS VARCHAR) AS groupe, CAST(NULL AS BIGINT) AS ia, CAST(NULL AS BIGINT) AS s, CAST(NULL AS DOUBLE) AS r, CAST(NULL AS DOUBLE) AS seuil, CAST(NULL AS DOUBLE) AS sortie, CAST(NULL AS VARCHAR) AS via, CAST(NULL AS VARCHAR) AS raison, CAST(NULL AS BIGINT) AS part, CAST(NULL AS BIGINT) AS n, CAST(NULL AS DOUBLE) AS est, CAST(NULL AS BIGINT) AS seq, CAST(NULL AS BIGINT) AS game_id WHERE false;
 
 --changeset wafl:view-audit_repli runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_repli AS SELECT * FROM read_parquet('/parquet/audit_repli/*/*.parquet', hive_partitioning=true, union_by_name=true);
