@@ -1,0 +1,147 @@
+{
+  "uid": "wafl-exit-03",
+  "title": "WAFL - LLMC 0.3 exit conditions",
+  "tags": [
+    "wafl",
+    "reporting",
+    "llmc"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "",
+  "templating": {
+    "list": [
+      {
+        "name": "game",
+        "label": "Games",
+        "type": "query",
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "wafl-duckdb"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": null,
+        "query": "SELECT game_id FROM games WHERE exclude_reason IS NULL ORDER BY game_id DESC LIMIT 20",
+        "definition": "games",
+        "refresh": 2,
+        "sort": 0,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "One row per game: ACU deaths, labels, log, errors, refused retreats, memory",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 10
+      },
+      "description": "deaths_oc_after_runa = ACU death traces where an OC order appears at or after the first Move:Runa (the bug fixed by DLAIPatch PR 8). first_acu_label_seen_s = first 'ACU ... visible' line of llmc_log (game seconds; NULL = never seen by the sim). lua_errors_not_warning = lua_errors rows whose level is not 'warning'. retreat_refused_by_sim = audit_repli_sim rows with ok = false. Log above 20 MB = error flood.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "format": 1,
+          "editorMode": "code",
+          "rawSql": "SELECT g.game_id AS game, coalesce(g.group_label,'unlabeled') AS cohort, round(g.duration_game_s/60.0,1) AS duration_min,\n coalesce((SELECT string_agg(DISTINCT coalesce(a.modele,'?'), ', ') FROM audit_armee a WHERE CAST(a.game_id AS VARCHAR)=g.game_id AND a.llm),'(none)') AS llm_model,\n coalesce((SELECT CAST(count(*) AS BIGINT) FROM audit_mort m WHERE CAST(m.game_id AS VARCHAR)=g.game_id),0) AS acu_dead,\n coalesce((SELECT CAST(count(*) AS BIGINT) FROM (SELECT p_ia, p_t, min(t) FILTER (WHERE appelants LIKE '%Move:Runa%') AS runa_t, max(t) FILTER (WHERE appelants LIKE '%OC:OC%') AS oc_t FROM audit_trace r WHERE CAST(r.game_id AS VARCHAR)=g.game_id GROUP BY p_ia, p_t) q WHERE oc_t >= runa_t),0) AS deaths_oc_after_runa,\n (SELECT min(l.game_s) FROM llmc_log l WHERE CAST(l.game_id AS VARCHAR)=g.game_id AND l.kind='acu_label_visible') AS first_acu_label_seen_s,\n round(g.log_bytes/1048576.0,1) AS log_mb,\n coalesce((SELECT CAST(sum(e.count) AS BIGINT) FROM lua_errors e WHERE e.game_id=g.game_id AND e.level<>'warning'),0) AS lua_errors_not_warning,\n coalesce((SELECT CAST(count(*) FILTER (WHERE s.ok) AS BIGINT) FROM audit_repli_sim s WHERE CAST(s.game_id AS VARCHAR)=g.game_id),0) AS retreat_accepted,\n coalesce((SELECT CAST(count(*) FILTER (WHERE NOT s.ok) AS BIGINT) FROM audit_repli_sim s WHERE CAST(s.game_id AS VARCHAR)=g.game_id),0) AS retreat_refused_by_sim,\n (SELECT CAST(max(m.addr32_mb) AS BIGINT) FROM mem_samples m WHERE CAST(m.game_id AS VARCHAR)=g.game_id) AS max_addr32_mb\nFROM games g WHERE g.exclude_reason IS NULL AND g.duration_game_s>0 AND g.game_id IN (${game:sqlstring}) ORDER BY g.game_id DESC LIMIT 30"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Comparison by LLMC version (cohort = meta group_label)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 12,
+        "h": 7
+      },
+      "description": "Games filtered by the game variable.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "format": 1,
+          "editorMode": "code",
+          "rawSql": "WITH x AS (SELECT g.game_id AS game, coalesce(g.group_label,'unlabeled') AS cohort, round(g.duration_game_s/60.0,1) AS duration_min,\n coalesce((SELECT string_agg(DISTINCT coalesce(a.modele,'?'), ', ') FROM audit_armee a WHERE CAST(a.game_id AS VARCHAR)=g.game_id AND a.llm),'(none)') AS llm_model,\n coalesce((SELECT CAST(count(*) AS BIGINT) FROM audit_mort m WHERE CAST(m.game_id AS VARCHAR)=g.game_id),0) AS acu_dead,\n coalesce((SELECT CAST(count(*) AS BIGINT) FROM (SELECT p_ia, p_t, min(t) FILTER (WHERE appelants LIKE '%Move:Runa%') AS runa_t, max(t) FILTER (WHERE appelants LIKE '%OC:OC%') AS oc_t FROM audit_trace r WHERE CAST(r.game_id AS VARCHAR)=g.game_id GROUP BY p_ia, p_t) q WHERE oc_t >= runa_t),0) AS deaths_oc_after_runa,\n (SELECT min(l.game_s) FROM llmc_log l WHERE CAST(l.game_id AS VARCHAR)=g.game_id AND l.kind='acu_label_visible') AS first_acu_label_seen_s,\n round(g.log_bytes/1048576.0,1) AS log_mb,\n coalesce((SELECT CAST(sum(e.count) AS BIGINT) FROM lua_errors e WHERE e.game_id=g.game_id AND e.level<>'warning'),0) AS lua_errors_not_warning,\n coalesce((SELECT CAST(count(*) FILTER (WHERE s.ok) AS BIGINT) FROM audit_repli_sim s WHERE CAST(s.game_id AS VARCHAR)=g.game_id),0) AS retreat_accepted,\n coalesce((SELECT CAST(count(*) FILTER (WHERE NOT s.ok) AS BIGINT) FROM audit_repli_sim s WHERE CAST(s.game_id AS VARCHAR)=g.game_id),0) AS retreat_refused_by_sim,\n (SELECT CAST(max(m.addr32_mb) AS BIGINT) FROM mem_samples m WHERE CAST(m.game_id AS VARCHAR)=g.game_id) AS max_addr32_mb\nFROM games g WHERE g.exclude_reason IS NULL AND g.duration_game_s>0 AND g.game_id IN (${game:sqlstring}))\nSELECT cohort, CAST(count(*) AS BIGINT) AS games, round(avg(acu_dead),2) AS acu_dead_per_game, CAST(sum(deaths_oc_after_runa) AS BIGINT) AS deaths_oc_after_runa, round(100.0*sum(retreat_refused_by_sim)/nullif(sum(retreat_accepted+retreat_refused_by_sim),0),0) AS refused_pct, median(log_mb) AS median_log_mb, median(max_addr32_mb) AS median_max_addr32_mb\nFROM x GROUP BY cohort ORDER BY cohort DESC"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Comparison by LLM model (a game counts once for each model it used)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 10,
+        "w": 12,
+        "h": 7
+      },
+      "description": "Models come from audit_armee (llm armies). Mixed-model games count in each model row, so read it as a trend only.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "format": 1,
+          "editorMode": "code",
+          "rawSql": "WITH x AS (SELECT g.game_id AS game, coalesce(g.group_label,'unlabeled') AS cohort, round(g.duration_game_s/60.0,1) AS duration_min,\n coalesce((SELECT string_agg(DISTINCT coalesce(a.modele,'?'), ', ') FROM audit_armee a WHERE CAST(a.game_id AS VARCHAR)=g.game_id AND a.llm),'(none)') AS llm_model,\n coalesce((SELECT CAST(count(*) AS BIGINT) FROM audit_mort m WHERE CAST(m.game_id AS VARCHAR)=g.game_id),0) AS acu_dead,\n coalesce((SELECT CAST(count(*) AS BIGINT) FROM (SELECT p_ia, p_t, min(t) FILTER (WHERE appelants LIKE '%Move:Runa%') AS runa_t, max(t) FILTER (WHERE appelants LIKE '%OC:OC%') AS oc_t FROM audit_trace r WHERE CAST(r.game_id AS VARCHAR)=g.game_id GROUP BY p_ia, p_t) q WHERE oc_t >= runa_t),0) AS deaths_oc_after_runa,\n (SELECT min(l.game_s) FROM llmc_log l WHERE CAST(l.game_id AS VARCHAR)=g.game_id AND l.kind='acu_label_visible') AS first_acu_label_seen_s,\n round(g.log_bytes/1048576.0,1) AS log_mb,\n coalesce((SELECT CAST(sum(e.count) AS BIGINT) FROM lua_errors e WHERE e.game_id=g.game_id AND e.level<>'warning'),0) AS lua_errors_not_warning,\n coalesce((SELECT CAST(count(*) FILTER (WHERE s.ok) AS BIGINT) FROM audit_repli_sim s WHERE CAST(s.game_id AS VARCHAR)=g.game_id),0) AS retreat_accepted,\n coalesce((SELECT CAST(count(*) FILTER (WHERE NOT s.ok) AS BIGINT) FROM audit_repli_sim s WHERE CAST(s.game_id AS VARCHAR)=g.game_id),0) AS retreat_refused_by_sim,\n (SELECT CAST(max(m.addr32_mb) AS BIGINT) FROM mem_samples m WHERE CAST(m.game_id AS VARCHAR)=g.game_id) AS max_addr32_mb\nFROM games g WHERE g.exclude_reason IS NULL AND g.duration_game_s>0 AND g.game_id IN (${game:sqlstring})), y AS (SELECT unnest(string_split(llm_model, ', ')) AS model, * FROM x WHERE cohort <> 'without LLMC')\nSELECT model, CAST(count(*) AS BIGINT) AS games, round(avg(acu_dead),2) AS acu_dead_per_game, CAST(sum(deaths_oc_after_runa) AS BIGINT) AS deaths_oc_after_runa, round(100.0*sum(retreat_refused_by_sim)/nullif(sum(retreat_accepted+retreat_refused_by_sim),0),0) AS refused_pct, median(max_addr32_mb) AS median_max_addr32_mb\nFROM y GROUP BY model ORDER BY model"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}

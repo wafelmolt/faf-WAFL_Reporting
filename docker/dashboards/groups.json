@@ -7,7 +7,7 @@
     "llmc"
   ],
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "editable": true,
   "time": {
     "from": "now-6h",
@@ -329,6 +329,138 @@
           "format": 1,
           "editorMode": "code",
           "rawSql": "\nWITH b AS (SELECT * FROM audit_repli WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND nature IN ('terre','air')), d AS (SELECT nature, r, n, (SELECT count(*) FROM b f WHERE f.nom=b.nom AND f.groupe=b.groupe AND f.evt='formation' AND f.seq BETWEEN b.seq AND b.seq+2) > 0 AS at_formation FROM b WHERE evt='deficit')\nSELECT nature, at_formation, CAST(count(*) AS BIGINT) AS entries, median(r) AS median_r, CAST(count(*) FILTER (WHERE r < 0.2) AS BIGINT) AS r_below_02, median(n) AS median_units FROM d GROUP BY ALL ORDER BY nature, at_formation"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Retreat delay: deficit entry to first order (game seconds), per game and nature",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 60,
+        "w": 24,
+        "h": 7
+      },
+      "description": "Per deficit entry: first retreat order of the same army and group name before the next exit. Paired by army + group name, so a group reformed under the same name can skew max/mean; the median is the reliable figure. with_order < deficits = the group never got an order before leaving the deficit (or vanished).",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "format": 1,
+          "editorMode": "code",
+          "rawSql": "WITH b AS (SELECT * FROM audit_repli WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND nature IN ('terre','air') AND groupe <> ''),\nd AS (SELECT game_id, nature, nom, groupe, s, n, (SELECT min(x.s) FROM b x WHERE x.game_id=b.game_id AND x.nom=b.nom AND x.groupe=b.groupe AND x.evt='sorti' AND x.s>b.s) AS end_s FROM b WHERE evt='deficit'),\nw AS (SELECT d.*, (SELECT min(o.s) FROM b o WHERE o.game_id=d.game_id AND o.nom=d.nom AND o.groupe=d.groupe AND o.evt='ordre' AND o.s>=d.s AND o.s<coalesce(d.end_s,1000000000)) AS order_s FROM d)\nSELECT CAST(game_id AS VARCHAR) AS game, nature, CAST(count(*) AS BIGINT) AS deficits, CAST(count(order_s) AS BIGINT) AS with_order, CAST(count(*) FILTER (WHERE end_s IS NOT NULL) AS BIGINT) AS exited, median(order_s-s) AS median_delay_s, round(avg(order_s-s),0) AS mean_delay_s, max(order_s-s) AS max_delay_s, median(end_s-s) AS median_to_exit_s\nFROM w GROUP BY ALL ORDER BY game DESC, nature"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Retreat delay by group size at deficit entry",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 67,
+        "w": 12,
+        "h": 7
+      },
+      "description": "Group size = units (n) at deficit entry.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "format": 1,
+          "editorMode": "code",
+          "rawSql": "WITH b AS (SELECT * FROM audit_repli WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND nature IN ('terre','air') AND groupe <> ''),\nd AS (SELECT game_id, nature, nom, groupe, s, n, (SELECT min(x.s) FROM b x WHERE x.game_id=b.game_id AND x.nom=b.nom AND x.groupe=b.groupe AND x.evt='sorti' AND x.s>b.s) AS end_s FROM b WHERE evt='deficit'),\nw AS (SELECT d.*, (SELECT min(o.s) FROM b o WHERE o.game_id=d.game_id AND o.nom=d.nom AND o.groupe=d.groupe AND o.evt='ordre' AND o.s>=d.s AND o.s<coalesce(d.end_s,1000000000)) AS order_s FROM d)\nSELECT nature, CASE WHEN n<=8 THEN '1: 8 units or fewer' WHEN n<=20 THEN '2: 9-20 units' ELSE '3: more than 20' END AS group_size, CAST(count(*) AS BIGINT) AS deficits, CAST(count(order_s) AS BIGINT) AS with_order, median(order_s-s) AS median_delay_s, round(avg(order_s-s),0) AS mean_delay_s, max(order_s-s) AS max_delay_s\nFROM w GROUP BY ALL ORDER BY nature, group_size"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 12,
+      "type": "table",
+      "title": "Group turnover: formations, merges, disappearances per minute, median lifetime",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 67,
+        "w": 12,
+        "h": 7
+      },
+      "description": "Lifetime = disappearance minus the last formation of the same army + group name. Needs the [groupe] lines of LLMC 0.3.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "format": 1,
+          "editorMode": "code",
+          "rawSql": "WITH b AS (SELECT * FROM audit_repli WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND nature IN ('terre','air') AND groupe <> ''),\nl AS (SELECT game_id, nature, d.s - (SELECT max(f.s) FROM b f WHERE f.game_id=d.game_id AND f.nom=d.nom AND f.groupe=d.groupe AND f.evt='formation' AND f.s<=d.s) AS life_s FROM b d WHERE d.evt='disparition'),\nc AS (SELECT game_id, nature, CAST(count(*) FILTER (WHERE evt='formation') AS BIGINT) AS formed, CAST(count(*) FILTER (WHERE evt='fusion') AS BIGINT) AS merged, CAST(count(*) FILTER (WHERE evt='disparition') AS BIGINT) AS vanished FROM b GROUP BY ALL),\nm AS (SELECT game_id, nature, median(life_s) AS median_life_s, min(life_s) AS min_life_s FROM l GROUP BY ALL)\nSELECT CAST(c.game_id AS VARCHAR) AS game, c.nature, c.formed, c.merged, c.vanished, round(c.formed/(g.duration_game_s/60.0),1) AS formed_per_min, round(c.vanished/(g.duration_game_s/60.0),1) AS vanished_per_min, m.median_life_s, m.min_life_s\nFROM c LEFT JOIN m USING (game_id, nature) LEFT JOIN games g ON CAST(c.game_id AS VARCHAR)=g.game_id ORDER BY game DESC, c.nature"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 13,
+      "type": "table",
+      "title": "After a retreat order: sim-side losses before/after, attached to the group",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 74,
+        "w": 24,
+        "h": 9
+      },
+      "description": "Each ordre row of audit_repli matched to the first audit_repli_sim row of the same army within -10..+60 s. No sim row (NULL ok) = order not sent through the retreat lever (e.g. strike orders).",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "format": 1,
+          "editorMode": "code",
+          "rawSql": "WITH o AS (SELECT game_id, ia, nature, nom, groupe, s, (SELECT min(x.t) FROM audit_repli_sim x WHERE x.game_id=r.game_id AND x.ia=r.ia AND x.t BETWEEN r.s*10-100 AND r.s*10+600) AS st FROM audit_repli r WHERE evt='ordre' AND nature IN ('terre','air') AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}))\nSELECT CAST(o.game_id AS VARCHAR) AS game, o.nature, o.nom AS army, o.groupe AS grp, o.s AS order_s, s.ok, s.pertes_nous_avant AS our_loss_before, s.pertes_nous AS our_loss_after, s.pertes_adversaire_avant AS enemy_loss_before, s.pertes_adversaire AS enemy_loss_after, s.raison AS reason\nFROM o LEFT JOIN audit_repli_sim s ON s.game_id=o.game_id AND s.ia=o.ia AND s.t=o.st ORDER BY o.game_id DESC, o.s LIMIT 400"
         }
       ],
       "fieldConfig": {

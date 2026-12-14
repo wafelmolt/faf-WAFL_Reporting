@@ -23,6 +23,8 @@ docker compose down
 
 `docker/dashboards/groups.json` (uid `wafl-groups`, same `game` variable): land and air group retreats from `audit_repli*` and `audit_levier`: balance per nature, end reasons, refused orders by reason, per-group timeline and counts, sim-side losses before/after, group formation/merge/disappearance (needs the `[groupe]` lines of LLM Commander 0.3). Not tested against Grafana; the SQL was run on DuckDB with empty tables.
 
+`docker/dashboards/exit-03.json` (uid `wafl-exit-03`, same `game` variable): LLM Commander 0.3 release conditions, one row per game (ACU deaths, deaths with OC after `Move:Runa`, first ACU label seen by the sim, log size, non-warning Lua errors, retreats accepted/refused by the sim, max 32-bit address space) plus comparison by LLMC version (`group_label`) and by LLM model (`audit_armee.modele`). Queries tested against the live DuckDB via Grafana.
+
 ## Optional ingester
 
 ```sh
