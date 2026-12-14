@@ -293,3 +293,53 @@ CREATE OR REPLACE VIEW audit_cout_appel AS SELECT CAST(NULL AS VARCHAR) AS ia, C
 
 --changeset wafl:view-audit_cout_appel runAlways:true failOnError:false
 CREATE OR REPLACE VIEW audit_cout_appel AS SELECT * FROM read_parquet('/parquet/audit_cout_appel/*/*.parquet', hive_partitioning=true, union_by_name=true);
+
+--changeset wafl:view-llm_strategic_score runAlways:true failOnError:false
+-- v1 strategic score per LLM army and game (0-100): 35 accepted levers, 30 retreats followed by fewer losses, 20 ACU survival, 15 losses exchange after orders; small samples shrunk toward the pool mean (m = 10). See README.
+CREATE OR REPLACE VIEW llm_strategic_score AS
+WITH arm AS (
+  SELECT a.game_id, a.i AS ia, a.nom, a.modele, TRY_CAST(g.duration_game_s AS DOUBLE) AS dur
+  FROM audit_armee a JOIN games g ON CAST(a.game_id AS VARCHAR) = g.game_id
+  WHERE a.llm AND a.modele IS NOT NULL AND g.exclude_reason IS NULL
+), lev AS (
+  SELECT game_id, ia, count(*) AS n_lev, count(*) FILTER (WHERE ok) AS ok_lev FROM audit_levier GROUP BY 1, 2
+), rep AS (
+  SELECT game_id, ia, count(*) FILTER (WHERE ok) AS n_rep,
+         count(*) FILTER (WHERE ok AND pertes_nous < pertes_nous_avant) AS good_rep
+  FROM audit_repli_sim GROUP BY 1, 2
+), mort AS (
+  SELECT game_id, ia, min(t) AS t_mort FROM audit_mort WHERE blueprint ILIKE '%l0001' GROUP BY 1, 2
+), ordr AS (
+  SELECT game_id, ia, count(*) AS n_ord, sum(pertes_adversaire) AS pa, sum(pertes_nous) AS pn FROM audit_ordre GROUP BY 1, 2
+), cst AS (
+  SELECT game_id, ia AS nom, count(*) AS appels, sum(cout) AS cout FROM audit_cout_appel GROUP BY 1, 2
+), raw AS (
+  SELECT arm.game_id, arm.ia, arm.nom, arm.modele,
+         coalesce(lev.n_lev, 0) AS n_lev, coalesce(lev.ok_lev, 0) AS ok_lev,
+         coalesce(rep.n_rep, 0) AS n_rep, coalesce(rep.good_rep, 0) AS good_rep,
+         CASE WHEN mort.t_mort IS NULL THEN 1.0 WHEN arm.dur > 0 THEN least(1.0, mort.t_mort / 10.0 / arm.dur) END AS c_a,
+         coalesce(ordr.n_ord, 0) AS n_ord,
+         CASE WHEN coalesce(ordr.pa, 0) + coalesce(ordr.pn, 0) > 0 THEN ordr.pa::DOUBLE / (ordr.pa + ordr.pn) END AS c_p,
+         cst.appels, cst.cout
+  FROM arm LEFT JOIN lev USING (game_id, ia) LEFT JOIN rep USING (game_id, ia)
+       LEFT JOIN mort USING (game_id, ia) LEFT JOIN ordr USING (game_id, ia)
+       LEFT JOIN cst ON cst.game_id = arm.game_id AND cst.nom = arm.nom
+), pool AS (
+  SELECT sum(ok_lev)::DOUBLE / nullif(sum(n_lev), 0) AS mu_l,
+         sum(good_rep)::DOUBLE / nullif(sum(n_rep), 0) AS mu_r,
+         avg(c_a) AS mu_a
+  FROM raw
+), sc AS (
+  SELECT raw.*,
+    (ok_lev + 10 * pool.mu_l) / (n_lev + 10) AS l,
+    (good_rep + 10 * pool.mu_r) / (n_rep + 10) AS r,
+    coalesce(c_a, pool.mu_a) AS a,
+    (n_ord * coalesce(c_p, 0.5) + 10 * 0.5) / (n_ord + 10) AS p
+  FROM raw, pool
+)
+SELECT game_id, ia, nom, modele, n_lev, n_rep, n_ord,
+       round(100 * (0.35 * l + 0.30 * r + 0.20 * a + 0.15 * p), 1) AS score,
+       round(l, 3) AS c_leviers, round(r, 3) AS c_replis, round(a, 3) AS c_acu, round(p, 3) AS c_pertes,
+       appels, round(cout, 4) AS cout,
+       round(cout / nullif(100 * (0.35 * l + 0.30 * r + 0.20 * a + 0.15 * p), 0), 6) AS cout_par_point
+FROM sc;

@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- View `llm_strategic_score` (v1, deliberately rudimentary): per LLM army and game, a 0-100 score = 35 accepted levers + 30 retreats followed by fewer losses + 20 ACU survival + 15 loss exchange after orders, each component shrunk toward the pool mean (m = 10 samples) so a few events do not decide it; also `appels`, `cout` and `cout_par_point` (cost per score point, from `audit_cout_appel`, NULL before game 28269138). Deterministic, no noise. Closes #90.
 - LLM costs dashboard: trend legends show only the series (`displayName` from the `series` label) and the per-army series drop the " (AI: ...)" suffix. Closes #88.
 - LLM costs dashboard: trend panels join the per-series frames on `minute` (`joinByField`, outer) after `partitionByValues`; with several series the per-army panels showed "Unable to find field: minute". Closes #86.
 - Compose: the bridge journals are mounted as a FOLDER (`WAFL_BRIDGE_DIR`, container `/in/bridge`) instead of the single file `WAFL_BRIDGE_LOG`, which hid the per-game `bridge_<id>.log` next to it, so `log_lines` never got its `bridge` rows. Migration: set `WAFL_BRIDGE_DIR` to the folder containing `bridge.log` and recreate the `ingest` service, then re-ingest.
