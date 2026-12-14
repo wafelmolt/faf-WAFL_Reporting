@@ -193,6 +193,13 @@
             ],
             "keepFields": false
           }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
         }
       ]
     },
@@ -243,6 +250,13 @@
             ],
             "keepFields": false
           }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
         }
       ]
     },
@@ -292,6 +306,13 @@
             ],
             "keepFields": false
           }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
         }
       ]
     },
@@ -340,6 +361,13 @@
               "series"
             ],
             "keepFields": false
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
           }
         }
       ]
