@@ -216,7 +216,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 22,
+        "y": 34,
         "w": 24,
         "h": 12
       },
@@ -227,7 +227,7 @@
             "type": "motherduck-duckdb-datasource",
             "uid": "wafl-duckdb"
           },
-          "rawSql": "\nSELECT game_id, seq, nature, nom AS army, groupe AS grp, evt, r, seuil AS threshold, sortie AS exit_r, n AS units, est AS enemy_est, via, raison AS reason\nFROM audit_repli WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND nature IN ('terre','air') ORDER BY game_id, seq LIMIT 1000",
+          "rawSql": "\nSELECT * FROM audit_repli WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND nature IN ('terre','air') ORDER BY game_id, seq LIMIT 1000",
           "format": 1,
           "editorMode": "code"
         }
@@ -237,7 +237,7 @@
         "overrides": []
       },
       "options": {},
-      "description": "One row per [repli], [groupe] event of the bridge. The bridge journal has no tick: seq is the order of the lines."
+      "description": "One row per [repli] line of the bridge (columns s = game seconds, present from LLMC 0.3 after the time change; seq = journal order)."
     },
     {
       "id": 7,
@@ -249,7 +249,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 44,
         "w": 24,
         "h": 10
       },
@@ -281,7 +281,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 44,
+        "y": 54,
         "w": 24,
         "h": 6
       },
@@ -303,6 +303,39 @@
       },
       "options": {},
       "description": "From the bridge [groupe] lines (LLMC 0.3 after the group-lines change). Empty for older games."
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Deficit entries: R at entry, first reading of the group or not",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 24,
+        "h": 8
+      },
+      "description": "at_formation = the group is seen in deficit on the very reading where it appears (first contact). R at entry far below the threshold means the group was never seen before the fight.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "format": 1,
+          "editorMode": "code",
+          "rawSql": "\nWITH b AS (SELECT * FROM audit_repli WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND nature IN ('terre','air')), d AS (SELECT nature, r, n, (SELECT count(*) FROM b f WHERE f.nom=b.nom AND f.groupe=b.groupe AND f.evt='formation' AND f.seq BETWEEN b.seq AND b.seq+2) > 0 AS at_formation FROM b WHERE evt='deficit')\nSELECT nature, at_formation, CAST(count(*) AS BIGINT) AS entries, median(r) AS median_r, CAST(count(*) FILTER (WHERE r < 0.2) AS BIGINT) AS r_below_02, median(n) AS median_units FROM d GROUP BY ALL ORDER BY nature, at_formation"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }
