@@ -1,6 +1,7 @@
 # Changelog
 
 ## [Unreleased]
+- LLM costs dashboard: trend legends show only the series (`displayName` from the `series` label) and the per-army series drop the " (AI: ...)" suffix. Closes #88.
 - LLM costs dashboard: trend panels join the per-series frames on `minute` (`joinByField`, outer) after `partitionByValues`; with several series the per-army panels showed "Unable to find field: minute". Closes #86.
 - Compose: the bridge journals are mounted as a FOLDER (`WAFL_BRIDGE_DIR`, container `/in/bridge`) instead of the single file `WAFL_BRIDGE_LOG`, which hid the per-game `bridge_<id>.log` next to it, so `log_lines` never got its `bridge` rows. Migration: set `WAFL_BRIDGE_DIR` to the folder containing `bridge.log` and recreate the `ingest` service, then re-ingest.
 - LLM costs: table/view `audit_cout_appel` (one row per LLM call from the audit `coutAppel` elements: `ia`, `modele`, `type`, `t` game seconds, `entree`/`sortie` billed tokens, `cout` API-reported USD, NULL if unknown; `p_*` = the `llm` totals) and dashboard `llm-costs.json` (uid `wafl-llm-costs`): per-game KPIs (cost, USD/min, USD/call, tokens, 429 and RAS shares, projection for 5 AIs over 1 h), cost per army/model/call type and per accepted order, cumulative cost and mean input tokens per game minute, per-army cumulative cost and rate. Needs LLMC with the `[appel]` line (issue 182); older games fill only the per-game table. Rebuild the wasm parsers module, recreate `grafana/db-init`, re-ingest. Closes #83.
