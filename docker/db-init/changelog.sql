@@ -286,3 +286,10 @@ CREATE OR REPLACE VIEW mem_trend_curve AS
 --changeset wafl:view-ingest_log runAlways:true failOnError:false
 -- The ingestion journal is the set of complete games (games/<id>.parquet is written last by the ingester).
 CREATE OR REPLACE VIEW ingest_log AS SELECT game_id, duration_game_s FROM games;
+
+--changeset wafl:stub-audit_cout_appel runAlways:true
+-- one row per finished LLM call (bridge `[appel]` line): army nick, model label, call type, game second, billed tokens, API-reported cost (NULL if unknown)
+CREATE OR REPLACE VIEW audit_cout_appel AS SELECT CAST(NULL AS VARCHAR) AS ia, CAST(NULL AS VARCHAR) AS modele, CAST(NULL AS VARCHAR) AS type, CAST(NULL AS BIGINT) AS t, CAST(NULL AS BIGINT) AS entree, CAST(NULL AS BIGINT) AS sortie, CAST(NULL AS DOUBLE) AS cout, CAST(NULL AS BIGINT) AS game_id WHERE false;
+
+--changeset wafl:view-audit_cout_appel runAlways:true failOnError:false
+CREATE OR REPLACE VIEW audit_cout_appel AS SELECT * FROM read_parquet('/parquet/audit_cout_appel/*/*.parquet', hive_partitioning=true, union_by_name=true);

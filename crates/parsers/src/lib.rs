@@ -98,6 +98,7 @@ const AUDIT_TABLES: &[&str] = &[
     "pont",
     "llm",
     "appel",
+    "coutAppel",
     "levier",
     "ordre",
     "creux",
@@ -749,6 +750,20 @@ mod tests {
         }
         assert_eq!(get("repli_bilan").rows.len(), 1);
         assert_eq!(get("repli_sim").rows.len(), 1);
+    }
+
+    #[test]
+    fn audit_cout_appel() {
+        let t = parse_audit(
+            r#"<audit schemaVersion="1.1"><llm appels="2" cout="0.1"><coutAppel ia="IA2" modele="Haiku 5.5" type="demande" t="120" entree="5121" sortie="80" cout="0.000912"/>
+               <coutAppel ia="IA3" modele="X" type="point" t="300" entree="6372" sortie="40"/></llm></audit>"#,
+        )
+        .unwrap();
+        let c = t.iter().find(|t| t.name == "cout_appel").unwrap();
+        assert_eq!(c.rows.len(), 2);
+        let i = c.columns.iter().position(|c| c == "cout").unwrap();
+        assert_eq!(c.rows[0][i], Cell::Num(0.000912));
+        assert_eq!(c.rows[1][i], Cell::Null);
     }
 
     #[test]

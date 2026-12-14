@@ -1,0 +1,392 @@
+{
+  "uid": "wafl-llm-costs",
+  "title": "WAFL - LLM costs",
+  "tags": [
+    "wafl",
+    "reporting",
+    "llmc"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "",
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "LLM cost per game (KPI)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nWITH c AS (SELECT game_id, sum(entree) AS tok_in, sum(sortie) AS tok_out, max(t) AS last_t FROM audit_cout_appel GROUP BY game_id),\n p AS (SELECT game_id, max(duree) AS dur FROM audit_performance GROUP BY game_id),\n a AS (SELECT game_id, CAST(count(*) FILTER (WHERE llm) AS BIGINT) AS ai FROM audit_armee GROUP BY game_id),\n d AS (SELECT l.*, coalesce(p.dur, c.last_t) / 60.0 AS minutes FROM audit_llm l LEFT JOIN c USING (game_id) LEFT JOIN p USING (game_id))\nSELECT d.game_id, d.appels AS calls, round(d.cout, 4) AS cost_usd, round(d.minutes, 1) AS minutes,\n round(d.cout / nullif(d.minutes, 0), 4) AS usd_per_min, round(d.cout / nullif(d.appels, 0), 5) AS usd_per_call,\n c.tok_in, c.tok_out, round(100.0 * d.refus429 / nullif(d.appels, 0), 1) AS pct_429, round(100.0 * d.ras / nullif(d.appels, 0), 1) AS pct_ras,\n a.ai AS ai_count, round(d.cout / nullif(d.minutes, 0) / nullif(a.ai, 0) * 5 * 60, 3) AS proj_5ai_1h_usd\nFROM d LEFT JOIN c USING (game_id) LEFT JOIN a USING (game_id)\nWHERE CAST(d.game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY d.game_id DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "Cost = API-reported (OpenRouter usage.cost), summed by the bridge. minutes = game length (audit_performance) else last LLM call. proj_5ai_1h_usd = cost per AI-minute x 5 AIs x 60 min. pct_429 / pct_ras are shares of calls (calls include failed ones, which cost nothing)."
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Cost per army and model",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nWITH o AS (SELECT l.game_id, a.nom AS ia, CAST(count(*) FILTER (WHERE l.ok) AS BIGINT) AS orders_ok\n FROM audit_levier l JOIN audit_armee a ON a.game_id = l.game_id AND CAST(a.i AS VARCHAR) = CAST(l.ia AS VARCHAR) GROUP BY 1, 2)\nSELECT c.game_id, c.ia, c.modele AS model, CAST(count(*) AS BIGINT) AS calls, round(sum(c.cout), 5) AS cost_usd,\n round(sum(c.cout) / count(*), 5) AS usd_per_call, sum(c.entree) AS tok_in, sum(c.sortie) AS tok_out, round(avg(c.entree)) AS avg_tok_in,\n any_value(o.orders_ok) AS orders_ok, round(sum(c.cout) / nullif(any_value(o.orders_ok), 0), 5) AS usd_per_order\nFROM audit_cout_appel c LEFT JOIN o ON o.game_id = c.game_id AND o.ia = c.ia\nWHERE CAST(c.game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY c.game_id, c.ia, c.modele ORDER BY c.game_id DESC, cost_usd DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "One row per AI and model. usd_per_order = cost / accepted lever orders of that army (audit_levier ok). Needs games audited with the LLMC build that writes [appel] lines (audit_cout_appel); older games show nothing here."
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Cost per model (selected games)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT modele AS model, CAST(count(*) AS BIGINT) AS calls, CAST(count(DISTINCT game_id) AS BIGINT) AS games, round(sum(cout), 5) AS cost_usd,\n round(sum(cout) / count(*), 5) AS usd_per_call, round(avg(entree)) AS avg_tok_in, round(avg(sortie)) AS avg_tok_out\nFROM audit_cout_appel WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY modele ORDER BY cost_usd DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Cost per call type",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT game_id, type, CAST(count(*) AS BIGINT) AS calls, round(sum(cout), 5) AS cost_usd, round(sum(cout) / count(*), 5) AS usd_per_call,\n round(median(entree)) AS median_tok_in, round(median(sortie)) AS median_tok_out\nFROM audit_cout_appel WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id, type ORDER BY game_id DESC, cost_usd DESC",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "description": "alerte = automatic alert, point = strategic/team review, signal = player signal, fait = feat, demande = player request."
+    },
+    {
+      "id": 5,
+      "type": "trend",
+      "title": "Cumulative cost vs game minute, per game",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(m AS BIGINT) AS minute, CAST(game_id AS VARCHAR) AS series, sum(cost) OVER (PARTITION BY game_id ORDER BY m) AS cumulative_usd\nFROM (SELECT game_id, t // 60 AS m, sum(cout) AS cost FROM audit_cout_appel WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id, t // 60) ORDER BY minute",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute"
+      },
+      "description": "Compare games and LLMC versions: same shape = same spend rhythm.",
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "series"
+            ],
+            "keepFields": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "trend",
+      "title": "Mean input tokens per call vs game minute, per game",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(t // 60 AS BIGINT) AS minute, CAST(game_id AS VARCHAR) AS series, round(avg(entree)) AS avg_input_tokens\nFROM audit_cout_appel WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id, t // 60 ORDER BY minute",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute"
+      },
+      "description": "Rising curve = prompts growing with game size (cost per call grows).",
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "series"
+            ],
+            "keepFields": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "trend",
+      "title": "Cumulative cost per army (game ${one})",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(m AS BIGINT) AS minute, ia || ' [' || modele || ']' AS series, sum(cost) OVER (PARTITION BY ia, modele ORDER BY m) AS cumulative_usd\nFROM (SELECT ia, modele, t // 60 AS m, sum(cout) AS cost FROM audit_cout_appel WHERE CAST(game_id AS VARCHAR) = '${one}' GROUP BY ia, modele, t // 60) ORDER BY minute",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute"
+      },
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "series"
+            ],
+            "keepFields": false
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "trend",
+      "title": "Cost rate per army, USD per game minute (game ${one})",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 31,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nSELECT CAST(t // 60 AS BIGINT) AS minute, ia || ' [' || modele || ']' AS series, sum(cout) AS usd_per_minute\nFROM audit_cout_appel WHERE CAST(game_id AS VARCHAR) = '${one}' GROUP BY ia, modele, t // 60 ORDER BY minute",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute"
+      },
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "series"
+            ],
+            "keepFields": false
+          }
+        }
+      ]
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "game",
+        "label": "Games",
+        "type": "query",
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "wafl-duckdb"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": null,
+        "query": "SELECT game_id FROM games WHERE exclude_reason IS NULL ORDER BY game_id DESC LIMIT 20",
+        "definition": "games",
+        "refresh": 2,
+        "sort": 0,
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "one",
+        "label": "Game (per-army panels)",
+        "type": "query",
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "wafl-duckdb"
+        },
+        "multi": false,
+        "includeAll": false,
+        "query": "SELECT DISTINCT game_id FROM audit_cout_appel ORDER BY game_id DESC LIMIT 20",
+        "definition": "games with call costs",
+        "refresh": 2,
+        "sort": 0
+      }
+    ]
+  }
+}
