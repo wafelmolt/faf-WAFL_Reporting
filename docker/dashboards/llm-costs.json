@@ -193,6 +193,13 @@
             ],
             "keepFields": false
           }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
         }
       ]
     },
@@ -243,6 +250,13 @@
             ],
             "keepFields": false
           }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
         }
       ]
     },
@@ -267,7 +281,7 @@
             "type": "motherduck-duckdb-datasource",
             "uid": "wafl-duckdb"
           },
-          "rawSql": "\nSELECT CAST(m AS BIGINT) AS minute, ia || ' [' || modele || ']' AS series, sum(cost) OVER (PARTITION BY ia, modele ORDER BY m) AS cumulative_usd\nFROM (SELECT ia, modele, t // 60 AS m, sum(cout) AS cost FROM audit_cout_appel WHERE CAST(game_id AS VARCHAR) = '${one}' GROUP BY ia, modele, t // 60) ORDER BY minute",
+          "rawSql": "\nSELECT CAST(m AS BIGINT) AS minute, ia || ' [' || modele || ']' AS series, sum(cost) OVER (PARTITION BY ia, modele ORDER BY m) AS cumulative_usd\nFROM (SELECT ia, modele, t // 60 AS m, sum(cout) AS cost FROM audit_cout_appel WHERE CAST(game_id AS VARCHAR) = '${one:raw}' GROUP BY ia, modele, t // 60) ORDER BY minute",
           "format": 1,
           "editorMode": "code"
         }
@@ -291,6 +305,13 @@
               "series"
             ],
             "keepFields": false
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
           }
         }
       ]
@@ -316,7 +337,7 @@
             "type": "motherduck-duckdb-datasource",
             "uid": "wafl-duckdb"
           },
-          "rawSql": "\nSELECT CAST(t // 60 AS BIGINT) AS minute, ia || ' [' || modele || ']' AS series, sum(cout) AS usd_per_minute\nFROM audit_cout_appel WHERE CAST(game_id AS VARCHAR) = '${one}' GROUP BY ia, modele, t // 60 ORDER BY minute",
+          "rawSql": "\nSELECT CAST(t // 60 AS BIGINT) AS minute, ia || ' [' || modele || ']' AS series, sum(cout) AS usd_per_minute\nFROM audit_cout_appel WHERE CAST(game_id AS VARCHAR) = '${one:raw}' GROUP BY ia, modele, t // 60 ORDER BY minute",
           "format": 1,
           "editorMode": "code"
         }
@@ -340,6 +361,13 @@
               "series"
             ],
             "keepFields": false
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
           }
         }
       ]
