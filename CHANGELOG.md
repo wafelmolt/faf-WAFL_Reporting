@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- Perf dashboard: curve panel "Heap growth acceleration per game minute" (MB/min², per game, slope of the minute-to-minute heap increase over a trailing 5 min window).
+- Perf dashboard, cohort comparison: column `avg_heap_growth_accel_mb_per_min2`, the heap growth acceleration (MB/min²) = per game, slope over game minutes >= 10 of the minute-to-minute heap increase (needs consecutive minutes), averaged per cohort. Positive = growth speeding up, negative = flattening.
 - Groups dashboard: panel of deficit entries (R at entry, first reading of the group or not) and a raw timeline (`SELECT *`, so the game-seconds column `s` shows once a game from LLMC with `t=` on the journal lines is ingested). `audit_repli` placeholder gains `s`.
 - Tables/views `audit_repli` (one row per `[repli]`/`[groupe]` bridge line, `seq` = journal order since the journal has no tick), `audit_repli_bilan` (balance per nature) and `audit_repli_sim` (sim-side retreat orders with losses before/after), from the audit `replis` section, and dashboard `docker/dashboards/groups.json` (uid `wafl-groups`): retreat balance, end reasons, refused orders, per-group timeline. Re-ingest audited games to fill the tables.
 - Table/view `audit_trace` (LLM Commander 0.3 audit, `<mort>/<trace>`): the last 60 s of each dead ACU, one row per 2 s (`t` game seconds, `pv_pourcent`, head `ordre`, M28 `appelants`; `p_t`/`p_ia` = death tick and army, joins `audit_mort`) and an audit dashboard table. New audit table `trace` in the parsers module (a module built before it yields no table); rebuild the wasm and re-ingest games audited with the new plugin.
