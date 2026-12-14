@@ -1595,7 +1595,7 @@
   },
   "timezone": "browser",
   "title": "WAFL - LLM Commander audit per game",
-  "version": 8,
+  "version": 1,
   "uid": "wafl-audit",
   "id": 1740910145429504
 }
