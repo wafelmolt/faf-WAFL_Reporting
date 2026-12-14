@@ -684,6 +684,75 @@
       },
       "options": {},
       "description": "All non-excluded games, whatever the game selection. avg_heap_growth_accel_mb_per_min2 = per game, slope of the minute-to-minute heap increase over game minutes >= 10 (MB/min\u00b2; > 0 = heap growth speeding up, < 0 = flattening), averaged per cohort."
+    },
+    {
+      "id": 12,
+      "type": "trend",
+      "title": "Heap growth acceleration per game minute (MB/min\u00b2, 5 min trailing slope)",
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "wafl-duckdb"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 63,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "wafl-duckdb"
+          },
+          "rawSql": "\nWITH m AS (\n  SELECT game_id, game_min, CAST(game_min AS DOUBLE) AS minute,\n    CASE WHEN game_min - lag(game_min) OVER w = 1 THEN heap_mb - lag(heap_mb) OVER w END AS dheap\n  FROM sim_speed_minute WHERE game_id IN (${game:sqlstring}) WINDOW w AS (PARTITION BY game_id ORDER BY game_min))\nSELECT game_id AS game, minute, accel_mb_per_min2 FROM (\n  SELECT game_id, minute, game_min,\n    CASE WHEN count(dheap) OVER w5 = 5 AND max(game_min) OVER w5 - min(game_min) OVER w5 = 4 THEN regr_slope(dheap, game_min) OVER w5 END AS accel_mb_per_min2\n  FROM m WINDOW w5 AS (PARTITION BY game_id ORDER BY game_min ROWS BETWEEN 4 PRECEDING AND CURRENT ROW))\nWHERE accel_mb_per_min2 IS NOT NULL ORDER BY game_id, game_min",
+          "format": 1,
+          "editorMode": "code"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "showPoints": "never"
+          },
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "options": {
+        "xField": "minute",
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "max"
+          ]
+        }
+      },
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "game"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
+        }
+      ],
+      "description": "Per game: slope over the last 5 game minutes of the minute-to-minute Lua heap increase (second derivative of the heap). Above 0 = growth speeding up, below 0 = flattening. First points need 6 consecutive minutes."
     }
   ]
 }
