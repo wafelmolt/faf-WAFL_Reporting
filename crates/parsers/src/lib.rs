@@ -736,7 +736,7 @@ mod tests {
     fn audit_repli() {
         let t = parse_audit(
             r#"<audit schemaVersion="1.1"><replis retreatOk="1"><bilan nature="air" entrees="2"/>
-               <evenement nature="terre" evt="deficit" nom="A" groupe="M1" r="0.5"/><evenement nature="air" evt="fin" nom="A" groupe="CHASSE-C" raison="groupe disparu"/>
+               <evenement nature="terre" evt="deficit" nom="A" groupe="M1" r="0.5" uid="G1" succ="G2" from="G0,G3"/><evenement nature="air" evt="fin" nom="A" groupe="CHASSE-C" raison="groupe disparu"/>
                <repliSim t="10" ia="1" ok="false" raison="moins de 6"/></replis></audit>"#,
         )
         .unwrap();
@@ -744,6 +744,9 @@ mod tests {
         assert_eq!(get("repli").rows.len(), 2);
         let c = get("repli").columns.iter().position(|c| c == "seq").unwrap();
         assert_eq!(get("repli").rows[1][c], Cell::Int(1));
+        for k in ["uid", "succ", "from"] {
+            assert!(get("repli").columns.iter().any(|c| c == k), "{k}");
+        }
         assert_eq!(get("repli_bilan").rows.len(), 1);
         assert_eq!(get("repli_sim").rows.len(), 1);
     }

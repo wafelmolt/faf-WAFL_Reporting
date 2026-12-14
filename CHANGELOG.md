@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+- Groups dashboard: retreat delay panels (deficit entry to first order, median/mean/max, per game/nature and by group size), group turnover (formations, merges, disappearances per minute, median lifetime) and sim-side losses after each retreat order attached to the group. Pairing by army + group name until LLMC emits a stable group uid. New dashboard `exit-03.json` (uid `wafl-exit-03`): one row per game (ACU deaths, deaths with OC after Move:Runa, first ACU label seen, log size, non-warning Lua errors, retreats refused by the sim, max 32-bit memory) and comparison by LLMC version and by LLM model. Closes #81.
+- Group retreat panels key groups on the stable `uid` when present (LLMC group uid, `docs/group-log.md`), else army + group name. `audit_repli` gains optional `uid`, `succ`, `from` columns (typed NULL when absent, so old games still work). Needs LLMC PR 181 to have data.
 - Perf dashboard: curve panel "Heap growth acceleration per game minute" (MB/min², per game, slope of the minute-to-minute heap increase over a trailing 5 min window).
 - Perf dashboard, cohort comparison: column `avg_heap_growth_accel_mb_per_min2`, the heap growth acceleration (MB/min²) = per game, slope over game minutes >= 10 of the minute-to-minute heap increase (needs consecutive minutes), averaged per cohort. Positive = growth speeding up, negative = flattening.
 - Groups dashboard: panel of deficit entries (R at entry, first reading of the group or not) and a raw timeline (`SELECT *`, so the game-seconds column `s` shows once a game from LLMC with `t=` on the journal lines is ingested). `audit_repli` placeholder gains `s`.
