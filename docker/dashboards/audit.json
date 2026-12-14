@@ -1560,18 +1560,6 @@
         "query": "",
         "skipUrlSync": false,
         "type": "textbox"
-      },
-      {
-        "allowCustomValue": true,
-        "datasource": {
-          "type": "motherduck-duckdb-datasource",
-          "uid": "wafl-duckdb"
-        },
-        "enableGroupBy": false,
-        "hide": 0,
-        "name": "Filters",
-        "skipUrlSync": false,
-        "type": "adhoc"
       }
     ]
   },
