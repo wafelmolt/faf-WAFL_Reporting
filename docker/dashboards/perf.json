@@ -673,7 +673,7 @@
             "type": "motherduck-duckdb-datasource",
             "uid": "wafl-duckdb"
           },
-          "rawSql": "\nWITH per_game AS (\n  SELECT s.game_id, coalesce(g.group_label,'unlabeled') AS cohort,\n    sum(s.speed*s.real_s)/NULLIF(sum(s.real_s),0) AS avg_speed, min(s.speed) FILTER (WHERE s.game_min >= 1) AS worst,\n    max(s.heap_mb) AS max_heap, regr_slope(s.heap_mb, s.game_min) FILTER (WHERE s.game_min >= 10) AS growth\n  FROM sim_speed_minute s JOIN games g ON g.game_id = s.game_id WHERE g.exclude_reason IS NULL GROUP BY ALL)\nSELECT cohort, CAST(count(*) AS BIGINT) AS games, round(avg(avg_speed),3) AS avg_speed, round(avg(worst),2) AS avg_worst_minute_speed,\n  CAST(avg(max_heap) AS BIGINT) AS avg_max_lua_heap_mb, round(avg(growth),2) AS avg_heap_growth_mb_per_min\nFROM per_game GROUP BY cohort ORDER BY cohort",
+          "rawSql": "\nWITH m AS (\n  SELECT s.game_id, s.game_min, s.speed, s.real_s, s.heap_mb,\n    CASE WHEN s.game_min - lag(s.game_min) OVER w = 1 THEN s.heap_mb - lag(s.heap_mb) OVER w END AS dheap\n  FROM sim_speed_minute s WINDOW w AS (PARTITION BY s.game_id ORDER BY s.game_min)),\nper_game AS (\n  SELECT m.game_id, coalesce(g.group_label,'unlabeled') AS cohort,\n    sum(m.speed*m.real_s)/NULLIF(sum(m.real_s),0) AS avg_speed, min(m.speed) FILTER (WHERE m.game_min >= 1) AS worst,\n    max(m.heap_mb) AS max_heap, regr_slope(m.heap_mb, m.game_min) FILTER (WHERE m.game_min >= 10) AS growth,\n    regr_slope(m.dheap, m.game_min) FILTER (WHERE m.game_min >= 11) AS accel\n  FROM m JOIN games g ON g.game_id = m.game_id WHERE g.exclude_reason IS NULL GROUP BY ALL)\nSELECT cohort, CAST(count(*) AS BIGINT) AS games, round(avg(avg_speed),3) AS avg_speed, round(avg(worst),2) AS avg_worst_minute_speed,\n  CAST(avg(max_heap) AS BIGINT) AS avg_max_lua_heap_mb, round(avg(growth),2) AS avg_heap_growth_mb_per_min,\n  round(avg(accel),4) AS avg_heap_growth_accel_mb_per_min2\nFROM per_game GROUP BY cohort ORDER BY cohort",
           "format": 1,
           "editorMode": "code"
         }
@@ -683,7 +683,7 @@
         "overrides": []
       },
       "options": {},
-      "description": "All non-excluded games, whatever the game selection."
+      "description": "All non-excluded games, whatever the game selection. avg_heap_growth_accel_mb_per_min2 = per game, slope of the minute-to-minute heap increase over game minutes >= 10 (MB/min\u00b2; > 0 = heap growth speeding up, < 0 = flattening), averaged per cohort."
     }
   ]
 }
