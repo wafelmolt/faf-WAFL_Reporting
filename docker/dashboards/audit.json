@@ -1,2276 +1,1664 @@
 {
-  "apiVersion": "dashboard.grafana.app/v2",
-  "kind": "Dashboard",
-  "metadata": {
-    "name": "wafl-audit",
-    "generation": 7,
-    "creationTimestamp": "2026-12-13T02:45:22Z",
-    "labels": {},
-    "annotations": {}
-  },
-  "spec": {
-    "annotations": [
-      {
-        "kind": "AnnotationQuery",
-        "spec": {
-          "query": {
-            "kind": "DataQuery",
-            "group": "grafana",
-            "version": "v0",
-            "spec": {},
-            "labels": {
-              "grafana.app/export-label": "grafana-1"
-            }
-          },
-          "enable": true,
-          "hide": true,
-          "iconColor": "rgba(0, 211, 255, 1)",
-          "name": "Annotations & Alerts",
-          "builtIn": true
-        }
-      }
-    ],
-    "cursorSync": "Off",
-    "editable": true,
-    "elements": {
-      "panel-1": {
-        "kind": "Panel",
-        "spec": {
-          "id": 1,
-          "title": "LLM calls, bridge and end of game per game",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT CAST(g.game_id AS VARCHAR) AS game, coalesce(g.group_label,'unlabeled') AS cohort,\n  round(g.duration_game_s/60.0,1) AS duration_min, coalesce(p.fin,'?') AS end_reason,\n  CAST(coalesce(l.appels,0) AS BIGINT) AS llm_calls, round(coalesce(l.cout,0),4) AS llm_cost,\n  CAST(coalesce(l.premier_texte_median,0) AS BIGINT) AS first_text_median, CAST(coalesce(l.refus429,0) AS BIGINT) AS refused_429,\n  CAST(coalesce(l.ras,0) AS BIGINT) AS nothing_to_report, CAST(coalesce(l.promesses_retirees,0) AS BIGINT) AS promises_withdrawn,\n  CAST(coalesce(b.lots,0) AS BIGINT) AS bridge_batches, CAST(coalesce(b.appliques,0) AS BIGINT) AS applied,\n  CAST(coalesce(b.refuses,0) AS BIGINT) AS refused, CAST(coalesce(b.erreurs_lua,0) AS BIGINT) AS lua_errors,\n  round(coalesce(b.latence_moyenne,0),2) AS bridge_latency\nFROM games g\nLEFT JOIN audit_llm l ON CAST(l.game_id AS VARCHAR)=g.game_id\nLEFT JOIN audit_pont b ON CAST(b.game_id AS VARCHAR)=g.game_id\nLEFT JOIN audit_performance p ON CAST(p.game_id AS VARCHAR)=g.game_id\nWHERE g.game_id IN (${game:sqlstring}) ORDER BY g.game_id DESC"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-10": {
-        "kind": "Panel",
-        "spec": {
-          "id": 10,
-          "title": "Order gaps (audit_creux) per game",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, CAST(count(*) AS BIGINT) AS gaps, round(sum(duree)/60.0,1) AS total_gap_min,\n  round(max(duree)/60.0,1) AS longest_gap_min, CAST(sum(pertes_nous) AS BIGINT) AS our_losses, CAST(sum(pertes_adversaire) AS BIGINT) AS enemy_losses\nFROM audit_creux WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id ORDER BY game_id"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-11": {
-        "kind": "Panel",
-        "spec": {
-          "id": 11,
-          "title": "Orders by type (audit_ordre)",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT type, CAST(count(*) AS BIGINT) AS n, CAST(count(*) FILTER (WHERE faible) AS BIGINT) AS weak,\n  round(avg(ennemis60s),1) AS enemies_60s_avg, round(avg(ennemis120s),1) AS enemies_120s_avg,\n  CAST(sum(pertes_nous) AS BIGINT) AS our_losses, CAST(sum(pertes_adversaire) AS BIGINT) AS enemy_losses\nFROM audit_ordre WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type ORDER BY n DESC"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-12": {
-        "kind": "Panel",
-        "spec": {
-          "id": 12,
-          "title": "Own vs real enemy units per minute (all categories, summed over armies)",
-          "description": "Pick one or two games: one pair of lines per game. Several armies are summed.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT 'own ' || CAST(game_id AS VARCHAR) AS series, CAST(p_t/600.0 AS DOUBLE) AS minute, CAST(sum(nous) AS DOUBLE) AS units\nFROM audit_force WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id, p_t\nUNION ALL\nSELECT 'enemy ' || CAST(game_id AS VARCHAR), CAST(p_t/600.0 AS DOUBLE), CAST(sum(ennemis_reels) AS DOUBLE)\nFROM audit_force WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id, p_t ORDER BY series, minute"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [
-                {
-                  "kind": "Transformation",
-                  "group": "partitionByValues",
-                  "spec": {
-                    "options": {
-                      "fields": [
-                        "series"
-                      ],
-                      "naming": {
-                        "asLabels": false
-                      }
-                    }
-                  }
-                },
-                {
-                  "kind": "Transformation",
-                  "group": "joinByField",
-                  "spec": {
-                    "options": {
-                      "byField": "minute",
-                      "mode": "outer"
-                    }
-                  }
-                }
-              ],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "trend",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "legend": {
-                  "calcs": [
-                    "max"
-                  ],
-                  "displayMode": "table",
-                  "placement": "right",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "hideZeros": false,
-                  "mode": "single",
-                  "sort": "none"
-                },
-                "xField": "minute"
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "palette-classic"
-                  },
-                  "custom": {
-                    "axisBorderShow": false,
-                    "axisCenteredZero": false,
-                    "axisColorMode": "text",
-                    "axisLabel": "",
-                    "axisPlacement": "auto",
-                    "barAlignment": 0,
-                    "barWidthFactor": 0.6,
-                    "drawStyle": "line",
-                    "fillOpacity": 0,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "insertNulls": false,
-                    "lineInterpolation": "linear",
-                    "lineWidth": 1,
-                    "pointSize": 5,
-                    "scaleDistribution": {
-                      "type": "linear"
-                    },
-                    "showPoints": "never",
-                    "showValues": false,
-                    "spanNulls": false,
-                    "stacking": {
-                      "group": "A",
-                      "mode": "none"
-                    },
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-13": {
-        "kind": "Panel",
-        "spec": {
-          "id": 13,
-          "title": "POI markers per army over time (llmc_log)",
-          "description": "Marker count of each army after each change (previous -> value). Time = the t_s written in the log line (game seconds).",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT CAST(game_id AS VARCHAR) || ' army ' || CAST(army AS VARCHAR) AS series, CAST(t_s/60.0 AS DOUBLE) AS minute, CAST(value AS DOUBLE) AS markers\nFROM llmc_log WHERE kind='poi_markers_change' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY series, t_s"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [
-                {
-                  "kind": "Transformation",
-                  "group": "partitionByValues",
-                  "spec": {
-                    "options": {
-                      "fields": [
-                        "series"
-                      ],
-                      "naming": {
-                        "asLabels": false
-                      }
-                    }
-                  }
-                },
-                {
-                  "kind": "Transformation",
-                  "group": "joinByField",
-                  "spec": {
-                    "options": {
-                      "byField": "minute",
-                      "mode": "outer"
-                    }
-                  }
-                }
-              ],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "trend",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "legend": {
-                  "calcs": [
-                    "max"
-                  ],
-                  "displayMode": "table",
-                  "placement": "right",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "hideZeros": false,
-                  "mode": "single",
-                  "sort": "none"
-                },
-                "xField": "minute"
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "palette-classic"
-                  },
-                  "custom": {
-                    "axisBorderShow": false,
-                    "axisCenteredZero": false,
-                    "axisColorMode": "text",
-                    "axisLabel": "",
-                    "axisPlacement": "auto",
-                    "barAlignment": 0,
-                    "barWidthFactor": 0.6,
-                    "drawStyle": "line",
-                    "fillOpacity": 0,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "insertNulls": false,
-                    "lineInterpolation": "stepAfter",
-                    "lineWidth": 1,
-                    "pointSize": 5,
-                    "scaleDistribution": {
-                      "type": "linear"
-                    },
-                    "showPoints": "never",
-                    "showValues": false,
-                    "spanNulls": false,
-                    "stacking": {
-                      "group": "A",
-                      "mode": "none"
-                    },
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-14": {
-        "kind": "Panel",
-        "spec": {
-          "id": 14,
-          "title": "POI markers received per army (llmc_log)",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT CAST(game_id AS VARCHAR) || ' army ' || CAST(army AS VARCHAR) AS series, CAST(t_s/60.0 AS DOUBLE) AS minute, CAST(value AS DOUBLE) AS received\nFROM llmc_log WHERE kind='poi_markers_received' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY series, t_s"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [
-                {
-                  "kind": "Transformation",
-                  "group": "partitionByValues",
-                  "spec": {
-                    "options": {
-                      "fields": [
-                        "series"
-                      ],
-                      "naming": {
-                        "asLabels": false
-                      }
-                    }
-                  }
-                },
-                {
-                  "kind": "Transformation",
-                  "group": "joinByField",
-                  "spec": {
-                    "options": {
-                      "byField": "minute",
-                      "mode": "outer"
-                    }
-                  }
-                }
-              ],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "trend",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "legend": {
-                  "calcs": [
-                    "max"
-                  ],
-                  "displayMode": "table",
-                  "placement": "right",
-                  "showLegend": true
-                },
-                "tooltip": {
-                  "hideZeros": false,
-                  "mode": "single",
-                  "sort": "none"
-                },
-                "xField": "minute"
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "palette-classic"
-                  },
-                  "custom": {
-                    "axisBorderShow": false,
-                    "axisCenteredZero": false,
-                    "axisColorMode": "text",
-                    "axisLabel": "",
-                    "axisPlacement": "auto",
-                    "barAlignment": 0,
-                    "barWidthFactor": 0.6,
-                    "drawStyle": "line",
-                    "fillOpacity": 0,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "insertNulls": false,
-                    "lineInterpolation": "stepAfter",
-                    "lineWidth": 1,
-                    "pointSize": 5,
-                    "scaleDistribution": {
-                      "type": "linear"
-                    },
-                    "showPoints": "never",
-                    "showValues": false,
-                    "spanNulls": false,
-                    "stacking": {
-                      "group": "A",
-                      "mode": "none"
-                    },
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-15": {
-        "kind": "Panel",
-        "spec": {
-          "id": 15,
-          "title": "POI markers and ACU labels per game (llmc_log)",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game,\n  CAST(count(*) FILTER (WHERE kind='poi_markers_received') AS BIGINT) AS poi_received_lines,\n  CAST(max(value) FILTER (WHERE kind='poi_markers_received') AS BIGINT) AS max_received,\n  CAST(max(value) FILTER (WHERE kind='poi_visible') AS BIGINT) AS poi_visible_first,\n  CAST(count(*) FILTER (WHERE kind='acu_label_drawn') AS BIGINT) AS acu_labels_drawn,\n  CAST(count(*) FILTER (WHERE kind='acu_label_visible') AS BIGINT) AS acu_visible_drawn,\n  CAST(count(*) FILTER (WHERE kind='acu_label_probe_missing') AS BIGINT) AS acu_probes_missing,\n  CAST(count(*) FILTER (WHERE kind='acu_label_active') AS BIGINT) AS onframe_active,\n  CAST(count(*) FILTER (WHERE kind='phase_imposed') AS BIGINT) AS phases_imposed,\n  CAST(count(*) FILTER (WHERE kind='other') AS BIGINT) AS other_lines\nFROM llmc_log WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id ORDER BY game_id"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-16": {
-        "kind": "Panel",
-        "spec": {
-          "id": 16,
-          "title": "ACU labels: model per ACU id (llmc_log)",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, text AS model, value AS acu_id,\n  CAST(count(*) FILTER (WHERE kind='acu_label_model') AS BIGINT) AS announced\nFROM llmc_log WHERE kind='acu_label_model' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY ALL ORDER BY game, acu_id"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-17": {
-        "kind": "Panel",
-        "spec": {
-          "id": 17,
-          "title": "ACU label probes with no label (llmc_log)",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, game_s AS game_s, previous AS probe, text AS model, value AS acu_id\nFROM llmc_log WHERE kind='acu_label_probe_missing' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY game_id, game_s, previous LIMIT 200"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-18": {
-        "kind": "Panel",
-        "spec": {
-          "id": 18,
-          "title": "Raw [WAFL LLM] log lines (llmc_log)",
-          "description": "Raw game-log lines, filtered by the Games, LLMC log kind and text variables. Capped at 2000 lines, in log order.",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, line, game_s, kind, raw\nFROM llmc_log WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND kind IN (${llmc_kind:sqlstring})\n  AND raw ILIKE '%' || ${llmc_text:sqlstring} || '%'\nORDER BY game_id, line LIMIT 2000"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-2": {
-        "kind": "Panel",
-        "spec": {
-          "id": 2,
-          "title": "Audit findings per game by severity",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game,\n  CAST(count(*) FILTER (WHERE gravite='haute') AS BIGINT) AS haute,\n  CAST(count(*) FILTER (WHERE gravite='moyenne') AS BIGINT) AS moyenne,\n  CAST(count(*) FILTER (WHERE gravite NOT IN ('haute','moyenne') OR gravite IS NULL) AS BIGINT) AS info\nFROM audit_constat WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id ORDER BY game_id"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "barchart",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "barRadius": 0,
-                "barWidth": 0.97,
-                "fullHighlight": false,
-                "groupWidth": 0.7,
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "orientation": "auto",
-                "showValue": "never",
-                "stacking": "normal",
-                "tooltip": {
-                  "hideZeros": false,
-                  "mode": "single",
-                  "sort": "none"
-                },
-                "xField": "game",
-                "xTickLabelRotation": 0,
-                "xTickLabelSpacing": 0
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "palette-classic"
-                  },
-                  "custom": {
-                    "axisBorderShow": false,
-                    "axisCenteredZero": false,
-                    "axisColorMode": "text",
-                    "axisLabel": "",
-                    "axisPlacement": "auto",
-                    "fillOpacity": 80,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "lineWidth": 1,
-                    "scaleDistribution": {
-                      "type": "linear"
-                    },
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "haute"
-                    },
-                    "properties": [
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "red",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "moyenne"
-                    },
-                    "properties": [
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "orange",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "info"
-                    },
-                    "properties": [
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "blue",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "panel-20": {
-        "kind": "Panel",
-        "spec": {
-          "id": 20,
-          "title": "ACU death trace: last 60 s (audit_trace)",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, p_ia AS army, p_nom AS name, round(p_t/600.0,1) AS death_minute, round(t/60.0,2) AS minute,\n  pv_pourcent AS hp_pct, ordre AS head_order, appelants AS m28_callers\nFROM audit_trace WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY game_id, p_t, p_ia, t"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-3": {
-        "kind": "Panel",
-        "spec": {
-          "id": 3,
-          "title": "Audit findings by code",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT code, gravite AS severity, CAST(count(*) AS BIGINT) AS n, CAST(count(DISTINCT game_id) AS BIGINT) AS games\nFROM audit_constat WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY code, gravite\nORDER BY CASE gravite WHEN 'haute' THEN 0 WHEN 'moyenne' THEN 1 ELSE 2 END, n DESC"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-4": {
-        "kind": "Panel",
-        "spec": {
-          "id": 4,
-          "title": "Audit findings (detail, 500 first)",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, round(t/600.0,1) AS minute, gravite AS severity, code, text\nFROM audit_constat WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring})\nORDER BY CASE gravite WHEN 'haute' THEN 0 WHEN 'moyenne' THEN 1 ELSE 2 END, game_id, t LIMIT 500"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-5": {
-        "kind": "Panel",
-        "spec": {
-          "id": 5,
-          "title": "LLM calls by type",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT type, CAST(sum(n) AS BIGINT) AS calls, CAST(max(premier_texte_max) AS BIGINT) AS first_text_max,\n  CAST(median(premier_texte_median) AS BIGINT) AS first_text_median, CAST(median(jetons_entree_median) AS BIGINT) AS input_tokens_median,\n  CAST(median(jetons_prompt_median) AS BIGINT) AS prompt_tokens_median\nFROM audit_appel WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type ORDER BY calls DESC"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-6": {
-        "kind": "Panel",
-        "spec": {
-          "id": 6,
-          "title": "Levers applied vs refused, by type",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT type, CAST(count(*) FILTER (WHERE ok) AS BIGINT) AS applied, CAST(count(*) FILTER (WHERE NOT ok) AS BIGINT) AS refused\nFROM audit_levier WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type ORDER BY type"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "barchart",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "barRadius": 0,
-                "barWidth": 0.97,
-                "fullHighlight": false,
-                "groupWidth": 0.7,
-                "legend": {
-                  "calcs": [],
-                  "displayMode": "list",
-                  "placement": "bottom",
-                  "showLegend": true
-                },
-                "orientation": "auto",
-                "showValue": "auto",
-                "stacking": "normal",
-                "tooltip": {
-                  "hideZeros": false,
-                  "mode": "single",
-                  "sort": "none"
-                },
-                "xField": "type",
-                "xTickLabelRotation": 0,
-                "xTickLabelSpacing": 0
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "color": {
-                    "mode": "palette-classic"
-                  },
-                  "custom": {
-                    "axisBorderShow": false,
-                    "axisCenteredZero": false,
-                    "axisColorMode": "text",
-                    "axisLabel": "",
-                    "axisPlacement": "auto",
-                    "fillOpacity": 80,
-                    "gradientMode": "none",
-                    "hideFrom": {
-                      "legend": false,
-                      "tooltip": false,
-                      "viz": false
-                    },
-                    "lineWidth": 1,
-                    "scaleDistribution": {
-                      "type": "linear"
-                    },
-                    "thresholdsStyle": {
-                      "mode": "off"
-                    }
-                  }
-                },
-                "overrides": [
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "refused"
-                    },
-                    "properties": [
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "red",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "matcher": {
-                      "id": "byName",
-                      "options": "applied"
-                    },
-                    "properties": [
-                      {
-                        "id": "color",
-                        "value": {
-                          "fixedColor": "green",
-                          "mode": "fixed"
-                        }
-                      }
-                    ]
-                  }
-                ]
-              }
-            }
-          }
-        }
-      },
-      "panel-7": {
-        "kind": "Panel",
-        "spec": {
-          "id": 7,
-          "title": "Refused levers by reason",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT type, coalesce(raison,'(none)') AS reason, CAST(count(*) AS BIGINT) AS n\nFROM audit_levier WHERE NOT ok AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type, raison ORDER BY n DESC LIMIT 50"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-8": {
-        "kind": "Panel",
-        "spec": {
-          "id": 8,
-          "title": "Decisions by type and value",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT type, valeur AS value, CAST(count(*) AS BIGINT) AS n, CAST(count(DISTINCT game_id) AS BIGINT) AS games\nFROM audit_decision WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type, valeur ORDER BY type, n DESC"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      },
-      "panel-9": {
-        "kind": "Panel",
-        "spec": {
-          "id": 9,
-          "title": "ACU losses",
-          "description": "",
-          "links": [],
-          "data": {
-            "kind": "QueryGroup",
-            "spec": {
-              "queries": [
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "query": {
-                      "kind": "DataQuery",
-                      "group": "motherduck-duckdb-datasource",
-                      "version": "v0",
-                      "spec": {
-                        "editorMode": "code",
-                        "format": 1,
-                        "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, round(t/600.0,1) AS minute, ia AS army, nom AS name, blueprint, zone, detection,\n  pv_pourcent AS hp_pct, valeur_perte AS lost_value, bilan AS balance, cout_ameliorations AS upgrades_cost,\n  ennemis_proches AS enemies_near, critique AS critical, poussee AS pushed\nFROM audit_mort WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY game_id, t"
-                      },
-                      "labels": {
-                        "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-                        "grafana.app/export-datasource-name": "WAFL"
-                      }
-                    },
-                    "refId": "A",
-                    "hidden": false
-                  }
-                }
-              ],
-              "transformations": [],
-              "queryOptions": {}
-            }
-          },
-          "vizConfig": {
-            "kind": "VizConfig",
-            "group": "table",
-            "version": "13.3.3",
-            "spec": {
-              "options": {
-                "cellHeight": "sm",
-                "showHeader": true,
-                "zebraStriping": false
-              },
-              "fieldConfig": {
-                "defaults": {
-                  "thresholds": {
-                    "mode": "absolute",
-                    "steps": [
-                      {
-                        "value": 0,
-                        "color": "green"
-                      },
-                      {
-                        "value": 80,
-                        "color": "red"
-                      }
-                    ]
-                  },
-                  "custom": {
-                    "align": "auto",
-                    "cellOptions": {
-                      "type": "auto"
-                    },
-                    "footer": {
-                      "reducers": []
-                    },
-                    "inspect": false
-                  }
-                },
-                "overrides": []
-              }
-            }
-          }
-        }
-      }
+  "__inputs": [
+    {
+      "name": "DS_WAFL",
+      "label": "WAFL",
+      "description": "",
+      "type": "datasource",
+      "pluginId": "motherduck-duckdb-datasource",
+      "pluginName": "Duckdb-Datasource"
+    }
+  ],
+  "__elements": {},
+  "__requires": [
+    {
+      "type": "panel",
+      "id": "barchart",
+      "name": "Bar chart",
+      "version": ""
     },
-    "layout": {
-      "kind": "GridLayout",
-      "spec": {
-        "items": [
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 0,
-              "y": 0,
-              "width": 24,
-              "height": 9,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-1"
+    {
+      "type": "grafana",
+      "id": "grafana",
+      "name": "Grafana",
+      "version": "13.3.3"
+    },
+    {
+      "type": "datasource",
+      "id": "motherduck-duckdb-datasource",
+      "name": "Duckdb-Datasource",
+      "version": "0.4.6"
+    },
+    {
+      "type": "panel",
+      "id": "table",
+      "name": "Table",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "trend",
+      "name": "Trend",
+      "version": ""
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "links": [],
+  "liveNow": false,
+  "panels": [
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
               }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT CAST(g.game_id AS VARCHAR) AS game, coalesce(g.group_label,'unlabeled') AS cohort,\n  round(g.duration_game_s/60.0,1) AS duration_min, coalesce(p.fin,'?') AS end_reason,\n  CAST(coalesce(l.appels,0) AS BIGINT) AS llm_calls, round(coalesce(l.cout,0),4) AS llm_cost,\n  CAST(coalesce(l.premier_texte_median,0) AS BIGINT) AS first_text_median, CAST(coalesce(l.refus429,0) AS BIGINT) AS refused_429,\n  CAST(coalesce(l.ras,0) AS BIGINT) AS nothing_to_report, CAST(coalesce(l.promesses_retirees,0) AS BIGINT) AS promises_withdrawn,\n  CAST(coalesce(b.lots,0) AS BIGINT) AS bridge_batches, CAST(coalesce(b.appliques,0) AS BIGINT) AS applied,\n  CAST(coalesce(b.refuses,0) AS BIGINT) AS refused, CAST(coalesce(b.erreurs_lua,0) AS BIGINT) AS lua_errors,\n  round(coalesce(b.latence_moyenne,0),2) AS bridge_latency\nFROM games g\nLEFT JOIN audit_llm l ON CAST(l.game_id AS VARCHAR)=g.game_id\nLEFT JOIN audit_pont b ON CAST(b.game_id AS VARCHAR)=g.game_id\nLEFT JOIN audit_performance p ON CAST(p.game_id AS VARCHAR)=g.game_id\nWHERE g.game_id IN (${game:sqlstring}) ORDER BY g.game_id DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "LLM calls, bridge and end of game per game",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
             }
           },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 0,
-              "y": 9,
-              "width": 12,
-              "height": 9,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-2"
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
               }
-            }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "haute"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              }
+            ]
           },
           {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 12,
-              "y": 9,
-              "width": 12,
-              "height": 9,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-3"
+            "matcher": {
+              "id": "byName",
+              "options": "moyenne"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "orange",
+                  "mode": "fixed"
+                }
               }
-            }
+            ]
           },
           {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 0,
-              "y": 18,
-              "width": 24,
-              "height": 10,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-4"
+            "matcher": {
+              "id": "byName",
+              "options": "info"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "blue",
+                  "mode": "fixed"
+                }
               }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 0,
-              "y": 28,
-              "width": 12,
-              "height": 8,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-5"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 12,
-              "y": 28,
-              "width": 12,
-              "height": 8,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-6"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 0,
-              "y": 36,
-              "width": 12,
-              "height": 8,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-7"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 12,
-              "y": 36,
-              "width": 12,
-              "height": 8,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-8"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 0,
-              "y": 44,
-              "width": 24,
-              "height": 8,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-9"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 0,
-              "y": 52,
-              "width": 12,
-              "height": 8,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-10"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 12,
-              "y": 52,
-              "width": 12,
-              "height": 8,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-11"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 0,
-              "y": 60,
-              "width": 24,
-              "height": 10,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-12"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 0,
-              "y": 70,
-              "width": 12,
-              "height": 9,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-13"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 12,
-              "y": 70,
-              "width": 12,
-              "height": 9,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-14"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 0,
-              "y": 79,
-              "width": 24,
-              "height": 7,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-15"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 0,
-              "y": 86,
-              "width": 12,
-              "height": 7,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-16"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 12,
-              "y": 86,
-              "width": 12,
-              "height": 7,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-17"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 0,
-              "y": 93,
-              "width": 24,
-              "height": 14,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-18"
-              }
-            }
-          },
-          {
-            "kind": "GridLayoutItem",
-            "spec": {
-              "x": 0,
-              "y": 107,
-              "width": 24,
-              "height": 14,
-              "element": {
-                "kind": "ElementReference",
-                "name": "panel-20"
-              }
-            }
+            ]
           }
         ]
-      }
-    },
-    "links": [],
-    "liveNow": false,
-    "preload": false,
-    "tags": [
-      "wafl",
-      "reporting",
-      "llmc"
-    ],
-    "timeSettings": {
-      "timezone": "browser",
-      "from": "now-6h",
-      "to": "now",
-      "autoRefresh": "",
-      "autoRefreshIntervals": [
-        "5s",
-        "10s",
-        "30s",
-        "1m",
-        "5m",
-        "15m",
-        "30m",
-        "1h",
-        "2h",
-        "1d"
-      ],
-      "hideTimepicker": false,
-      "fiscalYearStartMonth": 0
-    },
-    "title": "WAFL - LLM Commander audit per game",
-    "variables": [
-      {
-        "kind": "QueryVariable",
-        "spec": {
-          "name": "game",
-          "current": {
-            "text": "",
-            "value": ""
-          },
-          "label": "Games",
-          "hide": "dontHide",
-          "refresh": "onTimeRangeChanged",
-          "skipUrlSync": false,
-          "query": {
-            "kind": "DataQuery",
-            "group": "motherduck-duckdb-datasource",
-            "version": "v0",
-            "spec": {
-              "__legacyStringValue": "SELECT game_id FROM games WHERE exclude_reason IS NULL ORDER BY game_id DESC LIMIT 20"
-            },
-            "labels": {
-              "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-              "grafana.app/export-datasource-name": "WAFL"
-            }
-          },
-          "regex": "",
-          "regexApplyTo": "value",
-          "sort": "disabled",
-          "definition": "games",
-          "options": [],
-          "multi": true,
-          "includeAll": true,
-          "allowCustomValue": true
-        }
       },
-      {
-        "kind": "QueryVariable",
-        "spec": {
-          "name": "llmc_kind",
-          "current": {
-            "text": "",
-            "value": ""
-          },
-          "label": "LLMC log kind",
-          "hide": "dontHide",
-          "refresh": "onTimeRangeChanged",
-          "skipUrlSync": false,
-          "query": {
-            "kind": "DataQuery",
-            "group": "motherduck-duckdb-datasource",
-            "version": "v0",
-            "spec": {
-              "__legacyStringValue": "SELECT DISTINCT kind FROM llmc_log ORDER BY kind"
-            },
-            "labels": {
-              "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-              "grafana.app/export-datasource-name": "WAFL"
-            }
-          },
-          "regex": "",
-          "regexApplyTo": "value",
-          "sort": "disabled",
-          "definition": "kinds",
-          "options": [],
-          "multi": true,
-          "includeAll": true,
-          "allowCustomValue": true
-        }
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 9
       },
-      {
-        "kind": "TextVariable",
-        "spec": {
-          "name": "llmc_text",
-          "current": {
-            "text": "",
-            "value": ""
-          },
-          "query": "",
-          "label": "LLMC log text contains",
-          "hide": "dontHide",
-          "skipUrlSync": false
-        }
-      },
-      {
-        "kind": "TextVariable",
-        "spec": {
-          "name": "log_text",
-          "current": {
-            "text": "",
-            "value": ""
-          },
-          "query": "",
-          "label": "Game log text contains",
-          "hide": "dontHide",
-          "skipUrlSync": false
-        }
-      },
-      {
-        "kind": "AdhocVariable",
-        "group": "motherduck-duckdb-datasource",
-        "spec": {
-          "name": "Filters",
-          "baseFilters": [],
-          "filters": [],
-          "defaultKeys": [],
-          "hide": "dontHide",
-          "skipUrlSync": false,
-          "allowCustomValue": true,
-          "enableGroupBy": false
+      "id": 2,
+      "options": {
+        "barRadius": 0,
+        "barWidth": 0.97,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
         },
-        "labels": {
-          "grafana.app/export-label": "motherduck-duckdb-datasource-1",
-          "grafana.app/export-datasource-name": "WAFL"
+        "orientation": "auto",
+        "showValue": "never",
+        "stacking": "normal",
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        },
+        "xField": "game",
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game,\n  CAST(count(*) FILTER (WHERE gravite='haute') AS BIGINT) AS haute,\n  CAST(count(*) FILTER (WHERE gravite='moyenne') AS BIGINT) AS moyenne,\n  CAST(count(*) FILTER (WHERE gravite NOT IN ('haute','moyenne') OR gravite IS NULL) AS BIGINT) AS info\nFROM audit_constat WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id ORDER BY game_id",
+          "refId": "A"
         }
-      }
-    ],
-    "preferences": {
-      "layout": {
-        "kind": "GridLayout",
-        "spec": {
-          "items": []
+      ],
+      "title": "Audit findings per game by severity",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 9
+      },
+      "id": 3,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT code, gravite AS severity, CAST(count(*) AS BIGINT) AS n, CAST(count(DISTINCT game_id) AS BIGINT) AS games\nFROM audit_constat WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY code, gravite\nORDER BY CASE gravite WHEN 'haute' THEN 0 WHEN 'moyenne' THEN 1 ELSE 2 END, n DESC",
+          "refId": "A"
         }
-      }
+      ],
+      "title": "Audit findings by code",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 18
+      },
+      "id": 4,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, round(t/600.0,1) AS minute, gravite AS severity, code, text\nFROM audit_constat WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring})\nORDER BY CASE gravite WHEN 'haute' THEN 0 WHEN 'moyenne' THEN 1 ELSE 2 END, game_id, t LIMIT 500",
+          "refId": "A"
+        }
+      ],
+      "title": "Audit findings (detail, 500 first)",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 28
+      },
+      "id": 5,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT type, CAST(sum(n) AS BIGINT) AS calls, CAST(max(premier_texte_max) AS BIGINT) AS first_text_max,\n  CAST(median(premier_texte_median) AS BIGINT) AS first_text_median, CAST(median(jetons_entree_median) AS BIGINT) AS input_tokens_median,\n  CAST(median(jetons_prompt_median) AS BIGINT) AS prompt_tokens_median\nFROM audit_appel WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type ORDER BY calls DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "LLM calls by type",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "refused"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "red",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "applied"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "fixedColor": "green",
+                  "mode": "fixed"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 28
+      },
+      "id": 6,
+      "options": {
+        "barRadius": 0,
+        "barWidth": 0.97,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "orientation": "auto",
+        "showValue": "auto",
+        "stacking": "normal",
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        },
+        "xField": "type",
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT type, CAST(count(*) FILTER (WHERE ok) AS BIGINT) AS applied, CAST(count(*) FILTER (WHERE NOT ok) AS BIGINT) AS refused\nFROM audit_levier WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type ORDER BY type",
+          "refId": "A"
+        }
+      ],
+      "title": "Levers applied vs refused, by type",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 36
+      },
+      "id": 7,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT type, coalesce(raison,'(none)') AS reason, CAST(count(*) AS BIGINT) AS n\nFROM audit_levier WHERE NOT ok AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type, raison ORDER BY n DESC LIMIT 50",
+          "refId": "A"
+        }
+      ],
+      "title": "Refused levers by reason",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 36
+      },
+      "id": 8,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT type, valeur AS value, CAST(count(*) AS BIGINT) AS n, CAST(count(DISTINCT game_id) AS BIGINT) AS games\nFROM audit_decision WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type, valeur ORDER BY type, n DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Decisions by type and value",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 44
+      },
+      "id": 9,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, round(t/600.0,1) AS minute, ia AS army, nom AS name, blueprint, zone, detection,\n  pv_pourcent AS hp_pct, valeur_perte AS lost_value, bilan AS balance, cout_ameliorations AS upgrades_cost,\n  ennemis_proches AS enemies_near, critique AS critical, poussee AS pushed\nFROM audit_mort WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY game_id, t",
+          "refId": "A"
+        }
+      ],
+      "title": "ACU losses",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 52
+      },
+      "id": 10,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, CAST(count(*) AS BIGINT) AS gaps, round(sum(duree)/60.0,1) AS total_gap_min,\n  round(max(duree)/60.0,1) AS longest_gap_min, CAST(sum(pertes_nous) AS BIGINT) AS our_losses, CAST(sum(pertes_adversaire) AS BIGINT) AS enemy_losses\nFROM audit_creux WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id ORDER BY game_id",
+          "refId": "A"
+        }
+      ],
+      "title": "Order gaps (audit_creux) per game",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 52
+      },
+      "id": 11,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT type, CAST(count(*) AS BIGINT) AS n, CAST(count(*) FILTER (WHERE faible) AS BIGINT) AS weak,\n  round(avg(ennemis60s),1) AS enemies_60s_avg, round(avg(ennemis120s),1) AS enemies_120s_avg,\n  CAST(sum(pertes_nous) AS BIGINT) AS our_losses, CAST(sum(pertes_adversaire) AS BIGINT) AS enemy_losses\nFROM audit_ordre WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY type ORDER BY n DESC",
+          "refId": "A"
+        }
+      ],
+      "title": "Orders by type (audit_ordre)",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "description": "Pick one or two games: one pair of lines per game. Several armies are summed.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 60
+      },
+      "id": 12,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        },
+        "xField": "minute"
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT 'own ' || CAST(game_id AS VARCHAR) AS series, CAST(p_t/600.0 AS DOUBLE) AS minute, CAST(sum(nous) AS DOUBLE) AS units\nFROM audit_force WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id, p_t\nUNION ALL\nSELECT 'enemy ' || CAST(game_id AS VARCHAR), CAST(p_t/600.0 AS DOUBLE), CAST(sum(ennemis_reels) AS DOUBLE)\nFROM audit_force WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id, p_t ORDER BY series, minute",
+          "refId": "A"
+        }
+      ],
+      "title": "Own vs real enemy units per minute (all categories, summed over armies)",
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "series"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
+        }
+      ],
+      "type": "trend"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "description": "Marker count of each army after each change (previous -> value). Time = the t_s written in the log line (game seconds).",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 70
+      },
+      "id": 13,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        },
+        "xField": "minute"
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) || ' army ' || CAST(army AS VARCHAR) AS series, CAST(t_s/60.0 AS DOUBLE) AS minute, CAST(value AS DOUBLE) AS markers\nFROM llmc_log WHERE kind='poi_markers_change' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY series, t_s",
+          "refId": "A"
+        }
+      ],
+      "title": "POI markers per army over time (llmc_log)",
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "series"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
+        }
+      ],
+      "type": "trend"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 1,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "never",
+            "showValues": false,
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 70
+      },
+      "id": 14,
+      "options": {
+        "legend": {
+          "calcs": [
+            "max"
+          ],
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "hideZeros": false,
+          "mode": "single",
+          "sort": "none"
+        },
+        "xField": "minute"
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) || ' army ' || CAST(army AS VARCHAR) AS series, CAST(t_s/60.0 AS DOUBLE) AS minute, CAST(value AS DOUBLE) AS received\nFROM llmc_log WHERE kind='poi_markers_received' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY series, t_s",
+          "refId": "A"
+        }
+      ],
+      "title": "POI markers received per army (llmc_log)",
+      "transformations": [
+        {
+          "id": "partitionByValues",
+          "options": {
+            "fields": [
+              "series"
+            ],
+            "naming": {
+              "asLabels": false
+            }
+          }
+        },
+        {
+          "id": "joinByField",
+          "options": {
+            "byField": "minute",
+            "mode": "outer"
+          }
+        }
+      ],
+      "type": "trend"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 79
+      },
+      "id": 15,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game,\n  CAST(count(*) FILTER (WHERE kind='poi_markers_received') AS BIGINT) AS poi_received_lines,\n  CAST(max(value) FILTER (WHERE kind='poi_markers_received') AS BIGINT) AS max_received,\n  CAST(max(value) FILTER (WHERE kind='poi_visible') AS BIGINT) AS poi_visible_first,\n  CAST(count(*) FILTER (WHERE kind='acu_label_drawn') AS BIGINT) AS acu_labels_drawn,\n  CAST(count(*) FILTER (WHERE kind='acu_label_visible') AS BIGINT) AS acu_visible_drawn,\n  CAST(count(*) FILTER (WHERE kind='acu_label_probe_missing') AS BIGINT) AS acu_probes_missing,\n  CAST(count(*) FILTER (WHERE kind='acu_label_active') AS BIGINT) AS onframe_active,\n  CAST(count(*) FILTER (WHERE kind='phase_imposed') AS BIGINT) AS phases_imposed,\n  CAST(count(*) FILTER (WHERE kind='other') AS BIGINT) AS other_lines\nFROM llmc_log WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY game_id ORDER BY game_id",
+          "refId": "A"
+        }
+      ],
+      "title": "POI markers and ACU labels per game (llmc_log)",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 86
+      },
+      "id": 16,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, text AS model, value AS acu_id,\n  CAST(count(*) FILTER (WHERE kind='acu_label_model') AS BIGINT) AS announced\nFROM llmc_log WHERE kind='acu_label_model' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) GROUP BY ALL ORDER BY game, acu_id",
+          "refId": "A"
+        }
+      ],
+      "title": "ACU labels: model per ACU id (llmc_log)",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 86
+      },
+      "id": 17,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, game_s AS game_s, previous AS probe, text AS model, value AS acu_id\nFROM llmc_log WHERE kind='acu_label_probe_missing' AND CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY game_id, game_s, previous LIMIT 200",
+          "refId": "A"
+        }
+      ],
+      "title": "ACU label probes with no label (llmc_log)",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "description": "Raw game-log lines, filtered by the Games, LLMC log kind and text variables. Capped at 2000 lines, in log order.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 24,
+        "x": 0,
+        "y": 93
+      },
+      "id": 18,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, line, game_s, kind, raw\nFROM llmc_log WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) AND kind IN (${llmc_kind:sqlstring})\n  AND raw ILIKE '%' || ${llmc_text:sqlstring} || '%'\nORDER BY game_id, line LIMIT 2000",
+          "refId": "A"
+        }
+      ],
+      "title": "Raw [WAFL LLM] log lines (llmc_log)",
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "motherduck-duckdb-datasource",
+        "uid": "${DS_WAFL}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "footer": {
+              "reducers": []
+            },
+            "inspect": false
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": 0
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 24,
+        "x": 0,
+        "y": 107
+      },
+      "id": 20,
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "zebraStriping": false
+      },
+      "pluginVersion": "13.3.3",
+      "targets": [
+        {
+          "datasource": {
+            "type": "motherduck-duckdb-datasource",
+            "uid": "${DS_WAFL}"
+          },
+          "editorMode": "code",
+          "format": 1,
+          "rawSql": "\nSELECT CAST(game_id AS VARCHAR) AS game, p_ia AS army, p_nom AS name, round(p_t/600.0,1) AS death_minute, round(t/60.0,2) AS minute,\n  pv_pourcent AS hp_pct, ordre AS head_order, appelants AS m28_callers\nFROM audit_trace WHERE CAST(game_id AS VARCHAR) IN (${game:sqlstring}) ORDER BY game_id, p_t, p_ia, t",
+          "refId": "A"
+        }
+      ],
+      "title": "ACU death trace: last 60 s (audit_trace)",
+      "type": "table"
     }
-  }
+  ],
+  "preload": false,
+  "refresh": "",
+  "schemaVersion": 42,
+  "tags": [
+    "wafl",
+    "reporting",
+    "llmc"
+  ],
+  "templating": {
+    "list": [
+      {
+        "allowCustomValue": true,
+        "current": {},
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "${DS_WAFL}"
+        },
+        "definition": "games",
+        "includeAll": true,
+        "label": "Games",
+        "multi": true,
+        "name": "game",
+        "options": [],
+        "query": "SELECT game_id FROM games WHERE exclude_reason IS NULL ORDER BY game_id DESC LIMIT 20",
+        "refresh": 2,
+        "regex": "",
+        "regexApplyTo": "value",
+        "type": "query"
+      },
+      {
+        "allowCustomValue": true,
+        "current": {},
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "${DS_WAFL}"
+        },
+        "definition": "kinds",
+        "includeAll": true,
+        "label": "LLMC log kind",
+        "multi": true,
+        "name": "llmc_kind",
+        "options": [],
+        "query": "SELECT DISTINCT kind FROM llmc_log ORDER BY kind",
+        "refresh": 2,
+        "regex": "",
+        "regexApplyTo": "value",
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "label": "LLMC log text contains",
+        "name": "llmc_text",
+        "options": [
+          {
+            "selected": true,
+            "text": "",
+            "value": ""
+          }
+        ],
+        "query": "",
+        "type": "textbox"
+      },
+      {
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "label": "Game log text contains",
+        "name": "log_text",
+        "options": [
+          {
+            "selected": true,
+            "text": "",
+            "value": ""
+          }
+        ],
+        "query": "",
+        "type": "textbox"
+      },
+      {
+        "allowCustomValue": true,
+        "baseFilters": [],
+        "datasource": {
+          "type": "motherduck-duckdb-datasource",
+          "uid": "${DS_WAFL}"
+        },
+        "enableGroupBy": false,
+        "filters": [],
+        "name": "Filters",
+        "type": "adhoc"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m",
+      "15m",
+      "30m",
+      "1h",
+      "2h",
+      "1d"
+    ]
+  },
+  "timezone": "browser",
+  "title": "WAFL - LLM Commander audit per game",
+  "uid": "wafl-audit",
+  "version": 7,
+  "weekStart": ""
 }
