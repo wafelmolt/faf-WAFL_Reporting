@@ -1,6 +1,7 @@
 use anyhow::{Context, Result};
 use wafl_adapters::{
-    Config, FsSource, LayoutSource, MetaSource, ParquetStore, SysProbe, WasmParser, load_plugins,
+    ArchiveSource, Config, FsSource, LayoutSource, MetaSource, ParquetStore, SysProbe, WasmParser,
+    load_plugins,
 };
 use wafl_core::{GameSource, HostProbe, SeriesStore, ingest_game, ingest_new};
 
@@ -164,7 +165,7 @@ fn main() -> Result<()> {
         }
         "watch" => {
             let cfg = Config::load()?;
-            let src = MetaSource {
+            let meta_src = MetaSource {
                 inner: LayoutSource {
                     game_logs: cfg.game_log_dir.clone().context("game_log_dir not set")?,
                     memlogs: cfg.memlog_dir.clone(),
@@ -174,6 +175,10 @@ fn main() -> Result<()> {
                 },
                 meta_dir: cfg.meta_path(),
                 player: cfg.player.clone(),
+            };
+            let src = ArchiveSource {
+                inner: meta_src,
+                dir: cfg.output_dir.join("archive"),
             };
             let store = ParquetStore(cfg.output_dir.clone());
             let parser = WasmParser::load(&cfg.wasm_path()?)?;
@@ -189,6 +194,9 @@ fn main() -> Result<()> {
                         println!("{}: {} s of game time", g.game_id, g.duration_game_s)
                     }),
                     Err(e) => eprintln!("pass failed: {e:#}"),
+                }
+                if let Err(e) = src.prune(cfg.archive_keep) {
+                    eprintln!("archive pruning failed: {e:#}");
                 }
                 std::thread::sleep(std::time::Duration::from_secs(cfg.interval_s));
             }
