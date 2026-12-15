@@ -8,8 +8,13 @@
 -- empty typed placeholder so dashboards work before the first game; replaced just below once Parquet files exist
 CREATE OR REPLACE VIEW games AS SELECT CAST(NULL AS VARCHAR) AS game_id, CAST(NULL AS UINTEGER) AS duration_game_s, CAST(NULL AS VARCHAR) AS player, CAST(NULL AS VARCHAR) AS host_pc, CAST(NULL AS VARCHAR) AS exclude_reason, CAST(NULL AS VARCHAR) AS group_label, CAST(NULL AS UBIGINT) AS log_bytes WHERE false;
 
---changeset wafl:view-games runAlways:true failOnError:false
-CREATE OR REPLACE VIEW games AS SELECT * FROM read_parquet('/parquet/games/*.parquet', hive_partitioning=true, union_by_name=true);
+--changeset wafl:stub-games_ingested runAlways:true
+-- empty typed placeholder: with no games/*.parquet yet, `games` (journal + fallback) must still be created
+CREATE OR REPLACE VIEW games_ingested AS SELECT CAST(NULL AS VARCHAR) AS game_id, CAST(NULL AS UINTEGER) AS duration_game_s, CAST(NULL AS VARCHAR) AS player, CAST(NULL AS VARCHAR) AS host_pc, CAST(NULL AS VARCHAR) AS exclude_reason, CAST(NULL AS VARCHAR) AS group_label, CAST(NULL AS UBIGINT) AS log_bytes WHERE false;
+
+--changeset wafl:view-games_ingested runAlways:true failOnError:false
+-- the journal: one games/<id>.parquet per fully ingested game (written last by the ingester)
+CREATE OR REPLACE VIEW games_ingested AS SELECT * FROM read_parquet('/parquet/games/*.parquet', hive_partitioning=true, union_by_name=true);
 
 --changeset wafl:stub-hosts runAlways:true
 -- empty typed placeholder so dashboards work before the first game; replaced just below once Parquet files exist
@@ -283,9 +288,28 @@ CREATE OR REPLACE VIEW mem_trend_curve AS
   SELECT CAST(g.minute AS DOUBLE) AS minute, f.a + f.b * ln(g.minute) AS addr32_mb
   FROM generate_series(1, 120) AS g(minute), mem_trend_fit f WHERE f.samples > 0;
 
+--changeset wafl:view-games runAlways:true failOnError:false
+-- (defined after sim_speed, mem_samples and audit_performance, which it reads)
+-- games = journal + a fallback row for every game that still has series (sim_speed, mem_samples, audit_performance) but
+-- lost its games/<id>.parquet (deleted to re-ingest while the game log was gone). Fallback rows: duration from the
+-- series, player / host_pc / group_label / log_bytes unknown (NULL). Dashboards joining games therefore keep those games.
+CREATE OR REPLACE VIEW games AS
+SELECT * FROM games_ingested
+UNION ALL BY NAME
+SELECT CAST(s.game_id AS VARCHAR) AS game_id, CAST(s.duration_game_s AS UINTEGER) AS duration_game_s
+FROM (
+  -- sim_speed first, then audit_performance; mem_samples last (it starts with fa-mem, lobby and loading included)
+  SELECT game_id, arg_min(d, rank) AS duration_game_s FROM (
+    SELECT game_id, max(t_game_s) AS d, 1 AS rank FROM sim_speed GROUP BY game_id
+    UNION ALL SELECT game_id, max(duree), 2 FROM audit_performance GROUP BY game_id
+    UNION ALL SELECT game_id, max(t_s), 3 FROM mem_samples GROUP BY game_id
+  ) GROUP BY game_id
+) s
+WHERE CAST(s.game_id AS VARCHAR) NOT IN (SELECT game_id FROM games_ingested);
+
 --changeset wafl:view-ingest_log runAlways:true failOnError:false
 -- The ingestion journal is the set of complete games (games/<id>.parquet is written last by the ingester).
-CREATE OR REPLACE VIEW ingest_log AS SELECT game_id, duration_game_s FROM games;
+CREATE OR REPLACE VIEW ingest_log AS SELECT game_id, duration_game_s FROM games_ingested;
 
 --changeset wafl:stub-audit_cout_appel runAlways:true
 -- one row per finished LLM call (bridge `[appel]` line): army nick, model label, call type, game second, billed tokens, API-reported cost (NULL if unknown)
