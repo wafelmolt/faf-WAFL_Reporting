@@ -66,3 +66,7 @@ SELECT game_id, categorie, p_t, nous, ennemis_reels FROM audit_force ORDER BY 1,
 ## Host data (`hosts` table, `games.host_pc`)
 
 `host_pc` comes from a `hw.json`. Do **not** probe inside the container (it reports the container id as `host_pc`): on the host, run `wafl-reporting probe-host > ~/wafl-reporting/hw/hw.json` (add `hw.override.json` next to `config.toml` for values it cannot read, e.g. `{"ram_speed_mhz": 6000}`), then set `WAFL_HW_DIR=~/wafl-reporting/hw` in the stack variables and recreate the `ingest` service. Without it `host_pc` stays null and `hosts` stays empty. The file is machine-wide: re-ingest the games to fill `host_pc` of games already ingested (delete their `games/<id>.parquet`).
+
+## Re-ingesting: keep the source logs
+
+`games/<id>.parquet` is the ingestion journal: deleting it makes `watch` re-ingest that game **from its `game_<id>.log`**. FAF only keeps the most recent game logs, so **never delete `games/*.parquet` of a game whose log is gone**: that game would disappear from `games` and from every dashboard that joins it (e.g. `mem_report_by_game`), while its series stay in `mem_samples`, `sim_speed` and `audit_*`. Back up `<WAFL_OUT>` or copy the game logs before a mass re-ingest. If it happened, the `games` view falls back to a row rebuilt from the series (duration only; `player`, `host_pc` and `group_label` are NULL until the game is ingested again); `games_ingested` is the real journal (`ingest_log` reads it).
