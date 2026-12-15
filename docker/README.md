@@ -62,3 +62,7 @@ SELECT game_id, categorie, p_t, nous, ennemis_reels FROM audit_force ORDER BY 1,
 - Rootless Podman (Bazzite default): the uid inside the container is not your host uid, the ingester then gets `Permission denied` on the output folder. Set `WAFL_UID=0` and `WAFL_GID=0` (container root = your host user in rootless mode) so the Parquet files belong to you.
 
 `docker/dashboards/llm-costs.json` (uid `wafl-llm-costs`, variables `game` multi and `one` single): LLM spend from `audit_llm` and `audit_cout_appel` (one row per call, cost as returned by the API). Per-army panels need games audited with the LLMC `[appel]` line; the curves use the `trend` panel with a `partitionByValues` transform. The SQL was run on DuckDB with synthetic tables, not tested against Grafana.
+
+## Host data (`hosts` table, `games.host_pc`)
+
+`host_pc` comes from a `hw.json`. Do **not** probe inside the container (it reports the container id as `host_pc`): on the host, run `wafl-reporting probe-host > ~/wafl-reporting/hw/hw.json` (add `hw.override.json` next to `config.toml` for values it cannot read, e.g. `{"ram_speed_mhz": 6000}`), then set `WAFL_HW_DIR=~/wafl-reporting/hw` in the stack variables and recreate the `ingest` service. Without it `host_pc` stays null and `hosts` stays empty. The file is machine-wide: re-ingest the games to fill `host_pc` of games already ingested (delete their `games/<id>.parquet`).
