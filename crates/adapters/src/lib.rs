@@ -1,4 +1,5 @@
 //! Adapters implementing the core ports.
+mod archive;
 mod config;
 mod conformance;
 mod fs;
@@ -7,6 +8,7 @@ mod plugin;
 mod probe;
 mod wasm;
 
+pub use archive::{ArchiveSource, bridge_slice};
 pub use config::Config;
 pub use conformance::{Check, check_plugin};
 pub use fs::{FsSource, LayoutSource, MetaSource};

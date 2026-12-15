@@ -30,6 +30,10 @@ pub struct Config {
     /// Where `<id>.json` meta files are read and generated (writable). Default: `<output_dir>/meta`.
     #[serde(default)]
     pub meta_dir: Option<PathBuf>,
+    /// `watch`: keep a gzip copy of each game's raw files in `<output_dir>/archive/<id>/` and re-ingest from it when the
+    /// original is gone. Number of most recent games whose archive is kept (WAFL_ARCHIVE_KEEP); 0 = keep all.
+    #[serde(default)]
+    pub archive_keep: usize,
     /// `player` put in generated meta files (WAFL_PLAYER).
     #[serde(default)]
     pub player: Option<String>,
@@ -84,6 +88,7 @@ impl Config {
             hw_json: None,
             bridge_log: None,
             meta_dir: None,
+            archive_keep: 0,
             player: None,
             plugins: vec![],
             plugin: PluginLimits::new(),
@@ -121,6 +126,7 @@ impl Config {
                 .map(String::from)
                 .collect();
         }
+        self.archive_keep = n("WAFL_ARCHIVE_KEEP").map_or(self.archive_keep, |k| k as usize);
         self.interval_s = n("WAFL_INTERVAL_S").unwrap_or(self.interval_s);
         self.settle_s = n("WAFL_SETTLE_S").unwrap_or(self.settle_s);
         self
