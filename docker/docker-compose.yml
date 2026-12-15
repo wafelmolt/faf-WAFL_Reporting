@@ -25,12 +25,14 @@ services:
       WAFL_PLUGINS_DIR: /plugins
       WAFL_INTERVAL_S: ${WAFL_INTERVAL_S:-60}
       WAFL_ENABLE_PLUGINS: ${WAFL_ENABLE_PLUGINS:-} # e.g. audit (needs /plugins/audit.wasm)
+      WAFL_HW_JSON: /in/hw/hw.json # absent file = no host data (host_pc null, hosts table empty)
       WAFL_BRIDGE_LOG: /in/bridge/bridge.log # bridge.log and the per-game bridge_<id>.log live in the same folder
     volumes:
       - ${WAFL_GAME_LOGS:?folder of game_<id>.log}:/in/games:${WAFL_RO:-ro}
       - ${WAFL_MEMLOGS:?folder of fa-mem-<id>.log (scripts/fa-mem.sh)}:/in/mem:${WAFL_RO:-ro}
       - ${WAFL_AUDITS:?folder of audit-<id>.xml}:/in/audit:${WAFL_RO:-ro}
       - ${WAFL_BRIDGE_DIR:-/var/empty}:/in/bridge:${WAFL_RO:-ro} # optional: FOLDER of the LLM Commander bridge journals (bridge.log for plugins such as audit, bridge_<id>.log for log_lines); a single-file mount hides the per-game files
+      - ${WAFL_HW_DIR:-/var/empty}:/in/hw:${WAFL_RO:-ro} # optional: FOLDER holding hw.json of THIS machine (`wafl-reporting probe-host > hw.json` run on the host; inside the container it would describe the container)
       - ${WAFL_PLUGINS:-./plugins}:/plugins:${WAFL_RO:-ro} # plugins folder (<name>.wasm); a wafl_parsers.wasm here overrides the built-in parsers
       - ${WAFL_OUT:?set WAFL_OUT to the output folder}:/out:${WAFL_RW:-rw}
   db-init:

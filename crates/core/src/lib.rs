@@ -217,10 +217,12 @@ pub fn ingest_game(
         series.mem = parser.parse_memlog(&t)?;
     }
     let mut inferred = None;
+    let mut inferred_player = None;
     let mut log_bytes = None;
     if let Some(t) = get(&format!("game_{id}.log"))? {
         log_bytes = Some(t.len() as u64);
         inferred = infer_group_label(&t);
+        inferred_player = infer_player(&t);
         (series.speed, series.events) = parser.parse_gamelog(&t)?;
         series.extra = parser.parse_llmc_log(&t)?;
         series.extra.extend(parser.parse_lua_errors(&t)?);
@@ -243,12 +245,14 @@ pub fn ingest_game(
         Some(t) => {
             let mut m: Meta = serde_json::from_str(&t)?;
             m.group_label = m.group_label.or(inferred);
+            m.player = m.player.or(inferred_player);
             m
         }
         None => src.complete_meta(
             id,
             Meta {
                 group_label: inferred,
+                player: inferred_player,
                 ..Meta::default()
             },
         )?,
@@ -298,6 +302,17 @@ pub fn infer_group_label(game_log: &str) -> Option<String> {
     }
 }
 
+/// Nickname of the local player, from the game log line `LOBBY: starting with local uid of <uid> [<nick>]`
+/// (written by every client, so each player's own log names that player). `None` when the line is absent
+/// (e.g. a replay or an old log). Other humans only show up as `ConnectToPeer (name=...)`.
+pub fn infer_player(game_log: &str) -> Option<String> {
+    let l = game_log
+        .lines()
+        .find(|l| l.contains("starting with local uid of"))?;
+    let nick = l.rsplit_once('[')?.1.strip_suffix(']')?.trim();
+    (!nick.is_empty()).then(|| nick.to_string())
+}
+
 pub fn host_json(h: &Host) -> Result<String> {
     Ok(serde_json::to_string_pretty(h)?)
 }
@@ -345,6 +360,17 @@ mod tests {
             Some("without LLMC")
         );
         assert_eq!(infer_group_label("nothing"), None);
+    }
+
+    #[test]
+    fn player_from_lobby_line() {
+        let l = "info: x\ninfo: LOBBY: starting with local uid of 123430 [Wafls]\ninfo: y\n";
+        assert_eq!(infer_player(l).as_deref(), Some("Wafls"));
+        assert_eq!(
+            infer_player("info: LOBBY: starting with local uid of 1 []"),
+            None
+        );
+        assert_eq!(infer_player("nothing"), None);
     }
 
     struct Src;

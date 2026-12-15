@@ -42,7 +42,7 @@ output_dir = "/home/me/wafl-reporting/out"
 
 `meta.json` (optional): `{"player": "...", "exclude_reason": "...", "group_label": "LLMC 0.3"}` (`group_label` = cohort used by the per-group memory trend).
 
-Generated meta: a game without meta gets `<meta_dir>/<id>.json` (`meta_dir` / `WAFL_META_DIR`, default `<output_dir>/meta`, must be writable; input folders stay read-only). `group_label` is inferred from the LLM Commander uid in the game log's mod list (`cv0-X-Y` → `LLMC 0.X`, `cvN` → `LLMC <= v14`, mod absent → `without LLMC`), `player` comes from `player` / `WAFL_PLAYER`, `exclude_reason` is never generated. An existing file (`<id>/meta.json` in the folder layout first, then `<meta_dir>/<id>.json`) is never overwritten; one without `group_label` only gets the inferred label for that ingestion. Cohorts such as `config tests` stay manual: edit the generated file and re-ingest.
+Generated meta: a game without meta gets `<meta_dir>/<id>.json` (`meta_dir` / `WAFL_META_DIR`, default `<output_dir>/meta`, must be writable; input folders stay read-only). `group_label` is inferred from the LLM Commander uid in the game log's mod list (`cv0-X-Y` → `LLMC 0.X`, `cvN` → `LLMC <= v14`, mod absent → `without LLMC`), `player` is read from the game log (`LOBBY: starting with local uid of <uid> [<nick>]`, so each player's own log names that player), with `player` / `WAFL_PLAYER` only as fallback when the log has no such line, `exclude_reason` is never generated. An existing file (`<id>/meta.json` in the folder layout first, then `<meta_dir>/<id>.json`) is never overwritten; one without `group_label` only gets the inferred label for that ingestion. Cohorts such as `config tests` stay manual: edit the generated file and re-ingest.
 
 ## Parquet layout
 
