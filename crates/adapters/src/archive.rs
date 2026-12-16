@@ -132,7 +132,16 @@ impl<S: GameSource> GameSource for ArchiveSource<S> {
             if file == BRIDGE {
                 return self.from_archive(game_id, "bridge-slice.log");
             }
-            return self.from_archive(game_id, file);
+            if let Some(t) = self.from_archive(game_id, file)? {
+                return Ok(Some(t));
+            }
+            // no per-game journal (bridge run as a service): its lines are the game's slice of the general bridge.log
+            if file == format!("bridge_{game_id}.log") {
+                return Ok(self
+                    .read(game_id, BRIDGE)?
+                    .and_then(|t| bridge_slice(&t, game_id)));
+            }
+            return Ok(None);
         };
         let (name, body) = if file == BRIDGE {
             match bridge_slice(&t, game_id) {
@@ -217,6 +226,11 @@ mod tests {
         );
         let b = gone.read("7", BRIDGE).unwrap().unwrap();
         assert!(b.contains("seven") && !b.contains("eight"));
+        // no per-game journal: its lines come from the slice, also once the original is gone
+        let per = a.read("7", "bridge_7.log").unwrap().unwrap();
+        assert!(per.contains("seven") && !per.contains("eight"));
+        let per = gone.read("7", "bridge_7.log").unwrap().unwrap();
+        assert!(per.contains("seven") && !per.contains("eight"));
         assert_eq!(gone.idle_secs("7").unwrap(), Some(u64::MAX));
         assert_eq!(gone.game_ids().unwrap(), vec!["7"]);
         gone.prune(1).unwrap();
