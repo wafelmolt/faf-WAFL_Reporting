@@ -408,6 +408,16 @@ pub fn parse_log_lines(text: &str, source: &str) -> Table {
         {
             game_s = g;
         }
+        // the bridge journal has no session clock: its `[repli]` and `[appel]` lines carry `t=<game seconds>`, the
+        // other lines keep the last one seen (0 before the first)
+        if source == "bridge"
+            && (l.starts_with("[repli] ") || l.starts_with("[appel] "))
+            && let Some(t) = l
+                .split_whitespace()
+                .find_map(|w| w.strip_prefix("t=")?.parse::<f64>().ok())
+        {
+            game_s = game_s.max(t as u32);
+        }
         let k = normalise(l);
         if !rows.is_empty() && k == key {
             if let Some(Cell::Int(r)) = rows.last_mut().and_then(|r| r.get_mut(4)) {
@@ -626,6 +636,20 @@ mod tests {
         assert_eq!(t.rows[1][1], Cell::Int(2));
         assert_eq!(t.rows[1][2], Cell::Int(9));
         assert_eq!(t.rows[1][3], Cell::Str("warning".into()));
+    }
+
+    #[test]
+    fn bridge_lines_take_game_time_from_timed_lines() {
+        let t = parse_log_lines(
+            "[llm] before\n[appel] Gibson [Haiku 5.5] point t=95 in=10 out=2 cout=0.000100\n[llm] after\n\
+             [repli] t=120 Gibson groupe 1 : fin (x) uid=3\n[appel] Gibson [Haiku 5.5] fait t=100 in=1 out=1 cout=?\n",
+            "bridge",
+        );
+        let g: Vec<_> = t.rows.iter().map(|r| r[2].clone()).collect();
+        assert_eq!(g, [0, 95, 95, 120, 120].map(Cell::Int));
+        // the game log keeps its own clock: `t=` is not read there
+        let t = parse_log_lines("[repli] t=50 x\n", "game");
+        assert_eq!(t.rows[0][2], Cell::Int(0));
     }
 
     #[test]
