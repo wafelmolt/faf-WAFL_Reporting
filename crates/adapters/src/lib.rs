@@ -3,6 +3,7 @@ mod archive;
 mod config;
 mod conformance;
 mod fs;
+pub mod mem;
 mod parquet_store;
 mod plugin;
 mod probe;

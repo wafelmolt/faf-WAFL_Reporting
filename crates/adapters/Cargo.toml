@@ -19,3 +19,6 @@ toml = "1.2.3"
 flate2 = "1"
 directories = "6.0.0"
 jsonschema = { version = "0.66.0", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Memory", "Win32_System_Threading"] }

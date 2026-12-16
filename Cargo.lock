@@ -1570,6 +1570,7 @@ dependencies = [
  "toml",
  "wafl-core",
  "wasmtime",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

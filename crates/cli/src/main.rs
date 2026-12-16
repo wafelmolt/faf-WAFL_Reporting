@@ -9,6 +9,7 @@ const USAGE: &str = "usage: wafl-reporting ingest [GAME_ID...]   (no id = every 
        ingest and watch accept --plugins a,b (WASM middlewares from the plugins folder, also WAFL_ENABLE_PLUGINS)
        wafl-reporting plugin-check <plugin.wasm> [--vectors DIR]   (contract conformance, exit code != 0 on failure)
        wafl-reporting triage <GAME_ID|game.log[.gz]> [-o report.md]   (per-thread Markdown triage of a game log; id = input_dir/<id>/game_<id>.log, report next to it)
+       wafl-reporting fa-mem [--dir DIR]   (once a minute, memory of ForgedAlliance.exe: DIR/fa-mem-<game id>.log; Linux and Windows)
        wafl-reporting config-path";
 
 fn main() -> Result<()> {
@@ -29,7 +30,7 @@ fn main() -> Result<()> {
             );
         } else if x == "--vectors" {
             vectors = Some(a.next().context("--vectors needs a folder")?.into());
-        } else if x == "-o" {
+        } else if x == "-o" || x == "--dir" {
             out = Some(a.next().context("-o needs a file")?.into());
         } else {
             ids.push(x);
@@ -163,6 +164,7 @@ fn main() -> Result<()> {
                 println!("{id}: {} s of game time", g.duration_game_s);
             }
         }
+        "fa-mem" => wafl_adapters::mem::run(out)?,
         "watch" => {
             let cfg = Config::load()?;
             let meta_src = MetaSource {
